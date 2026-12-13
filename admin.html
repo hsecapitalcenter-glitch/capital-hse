@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>لوحة التحكم — Capital Center HSE</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+:root{--g:#084523;--g2:#1F5A3A;--gold:#F2B21B;--bg:#F4EFE4;--mut:#5A645D;--line:#E4DDCC}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#1B1B1B;font-family:Cairo,"Noto Sans Arabic",sans-serif;font-size:14px}
+a{color:inherit}
+button{font-family:inherit;cursor:pointer}
+.layout{display:flex;flex-wrap:wrap;min-height:100vh}
+aside{flex:1 1 220px;max-width:250px;background:var(--g);color:#fff;padding:20px 14px;display:flex;flex-direction:column;gap:4px}
+aside img{width:150px;margin-bottom:16px}
+aside button{all:unset;cursor:pointer;padding:10px 12px;border-radius:10px;display:flex;justify-content:space-between;align-items:center}
+aside button.on{background:var(--g2);font-weight:700}
+aside button:focus-visible{outline:2px solid var(--gold)}
+aside .who{margin-top:auto;font-size:12px;color:#CFDCD4;padding-top:16px;word-break:break-all}
+.pill{background:var(--gold);color:var(--g);font-weight:800;border-radius:10px;padding:0 8px;font-size:12px}
+main{flex:999 1 560px;min-width:0;padding:22px 26px 60px;display:flex;flex-direction:column;gap:16px}
+h1{margin:0;font-size:24px;color:var(--g)}
+h2{margin:6px 0 0;font-size:17px;color:var(--g)}
+.card{background:#fff;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+.mut{color:var(--mut);font-size:12px}
+label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:var(--g)}
+input,select,textarea{font-family:inherit;font-size:14px;border:1.5px solid #D6CEBB;border-radius:10px;padding:8px 10px;background:#fff;color:#1B1B1B;min-height:42px}
+textarea{min-height:70px;resize:vertical}
+.btn{height:42px;padding:0 16px;border-radius:10px;border:0;font-weight:800}
+.green{background:var(--g);color:#fff}.gold{background:var(--gold);color:var(--g)}
+.line{background:#fff;border:1.5px solid var(--g);color:var(--g)}
+.red{background:#fff;border:1.5px solid #B3261E;color:#B3261E}
+.btn:disabled{opacity:.5}
+.stat{background:#fff;border-radius:14px;padding:14px 16px}.stat b{display:block;font-size:26px;color:var(--g)}
+.tbl{width:100%;border-collapse:separate;border-spacing:0;background:#fff;border-radius:14px;overflow:clip}
+.tbl th,.tbl td{padding:10px 12px;text-align:right;border-bottom:1px solid #EEE8DC;vertical-align:top}
+.tbl th{font-size:12px;color:var(--mut);font-weight:700}
+.tbl tr:last-child td{border-bottom:0}
+.scroll{overflow-x:auto}
+.item{border:1.5px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;background:#FBF8F1}
+.receipt{max-width:160px;max-height:200px;border-radius:8px;border:1px solid var(--line);cursor:zoom-in}
+.badge{font-size:11px;font-weight:800;padding:2px 8px;border-radius:8px;background:#E7EFE9;color:var(--g)}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:12px;z-index:9}
+#gate{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px}
+#zoom{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;align-items:center;justify-content:center;z-index:8}
+#zoom img{max-width:92vw;max-height:92vh;border-radius:10px}
+</style>
+</head>
+<body>
+<div id="gate">
+  <img src="logo-full.png" alt="Capital Center HSE" style="height:70px">
+  <h1>لوحة التحكم</h1>
+  <p class="mut" id="gatemsg">بيحمّل…</p>
+  <button class="btn green" id="login" style="display:none;height:50px;padding:0 28px">الدخول بحساب جوجل</button>
+</div>
+<div class="layout" id="panel" style="display:none">
+  <aside>
+    <img src="logo-full-white.png" alt="Capital Center HSE">
+    <button data-tab="home" class="on">الرئيسية</button>
+    <button data-tab="payments">طلبات الدفع <span class="pill" id="pcount">0</span></button>
+    <button data-tab="users">المشتركين</button>
+    <button data-tab="certs">الشهادات</button>
+    <button data-tab="daily">سؤال اليوم</button>
+    <button data-tab="notifs">الإشعارات</button>
+    <button data-tab="services">الخدمات والأسعار والدفع</button>
+    <button data-tab="library">المكتبة والمحتوى المدفوع</button>
+    <button data-tab="courses">الكورسات والمدربين</button>
+    <button data-tab="contact">بيانات التواصل</button>
+    <div class="who" id="who"></div>
+    <button id="logout" style="color:#F2B21B">تسجيل خروج</button>
+  </aside>
+  <main id="main"></main>
+</div>
+<div id="zoom"><img alt="صورة التحويل"></div>
+<script src="data.js"></script>
+<script type="module" src="admin.js"></script>
+</body>
+</html>

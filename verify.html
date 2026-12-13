@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>التحقق من شهادة — Capital Center HSE</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+:root{--g:#084523;--gold:#F2B21B;--bg:#F4EFE4;--mut:#5A645D}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#1B1B1B;font-family:Cairo,"Noto Sans Arabic",sans-serif}
+.wrap{max-width:440px;margin:0 auto;padding:28px 20px;display:flex;flex-direction:column;gap:14px}
+.logo{height:56px;align-self:center}
+.card{background:#fff;border-radius:18px;padding:20px 18px}
+.status{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.status.ok{border-top:6px solid #0E6B3A}.status.bad{border-top:6px solid #B3261E}
+h1{margin:0;font-size:21px}
+.row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #EEE8DC;font-size:14px}
+.row:last-child{border-bottom:0}
+.row span{color:var(--mut)}
+.mut{color:var(--mut);font-size:12px;line-height:1.7;text-align:center;margin:0}
+.btn{height:48px;border-radius:14px;border:0;background:var(--g);color:#fff;font-family:inherit;font-weight:800;font-size:15px;cursor:pointer}
+/* الشهادة للطباعة */
+#cert{display:none}
+@media print{
+  @page{size:A4 landscape;margin:0}
+  body{background:#fff}
+  .wrap{display:none}
+  #cert{display:flex}
+}
+#cert{width:297mm;height:210mm;box-sizing:border-box;padding:14mm;background:#fff}
+#cert .frame{flex:1;border:3mm solid var(--g);outline:1mm solid var(--gold);outline-offset:-6mm;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:16mm 20mm;text-align:center}
+#cert .t1{font-size:30pt;font-weight:800;color:var(--g);letter-spacing:1px;direction:ltr}
+#cert .t2{font-size:14pt;color:var(--mut)}
+#cert .name{font-size:28pt;font-weight:800;border-bottom:1px solid #ccc;padding:0 20mm 4mm}
+#cert .course{font-size:20pt;font-weight:800;color:var(--g);direction:ltr}
+#cert .foot{width:100%;display:flex;justify-content:space-between;align-items:flex-end;font-size:11pt;color:var(--mut)}
+#cert .foot img{height:22mm}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <img class="logo" src="logo-full.png" alt="Capital Center HSE">
+  <div id="out" class="card status"><p class="mut">بيتحقق من الشهادة…</p></div>
+  <div id="details"></div>
+  <p class="mut">للاستفسار: <bdi dir="ltr">+20 127 606 1403</bdi> · Capitalcenterhse@gmail.com</p>
+</div>
+<div id="cert"><div class="frame">
+  <img src="logo-full.png" alt="" style="height:26mm">
+  <div><div class="t1">CERTIFICATE OF COMPLETION</div><div class="t2">شهادة إتمام</div></div>
+  <div><div class="t2">تشهد Capital Center HSE بأن</div><div class="name" id="c_name"></div></div>
+  <div><div class="t2">أتمّ بنجاح برنامج</div><div class="course" id="c_course"></div><div class="t2" id="c_acc"></div></div>
+  <div class="foot"><div>رقم الشهادة: <b id="c_id" dir="ltr"></b><br>تاريخ الإصدار: <b id="c_date"></b></div><div id="c_qr"></div></div>
+</div></div>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script type="module">
+import { db, fs } from './fb.js';
+const p = new URLSearchParams(location.search);
+const id = (p.get('id') || '').trim().toUpperCase();
+const out = document.getElementById('out'), det = document.getElementById('details');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const bad = (msg) => { out.className = 'card status bad'; out.innerHTML = '<svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="#B3261E" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 8l8 8M16 8l-8 8"/></svg><h1 style="color:#B3261E">' + msg + '</h1><p class="mut">لو عندك شك، كلّم المركز.</p>'; };
+if (!id) {
+  out.className = 'card';
+  out.innerHTML = '<h1 style="font-size:18px;margin-bottom:10px">التحقق من شهادة</h1><form id="f" style="display:flex;gap:8px"><input id="q" dir="ltr" placeholder="CC-2026-0001" aria-label="رقم الشهادة" style="flex:1;height:48px;border-radius:12px;border:1.5px solid #D6CEBB;padding:0 12px;font-family:inherit;font-size:15px"><button class="btn" style="padding:0 18px">تحقق</button></form>';
+  document.getElementById('f').onsubmit = (e) => { e.preventDefault(); location.search = '?id=' + encodeURIComponent(document.getElementById('q').value.trim()); };
+} else {
+  try {
+    const d = await fs.getDoc(fs.doc(db, 'certs', id));
+    if (!d.exists() || d.data().revoked) { bad(d.exists() ? 'الشهادة دي اتلغت' : 'الشهادة دي مش موجودة'); }
+    else {
+      const c = d.data();
+      out.className = 'card status ok';
+      out.innerHTML = '<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#0E6B3A" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg><h1 style="color:#0E6B3A">شهادة سليمة</h1><p class="mut">صادرة فعلاً من Capital Center HSE</p>';
+      det.className = 'card';
+      det.style.padding = '6px 16px';
+      det.innerHTML = [['الاسم', c.name], ['الكورس', c.course], ['الاعتماد', c.accreditation || '—'], ['رقم الشهادة', id], ['تاريخ الإصدار', c.date]]
+        .map(([k, v]) => '<div class="row"><span>' + k + '</span><b' + (k === 'رقم الشهادة' || k === 'الكورس' ? ' dir="ltr"' : '') + '>' + esc(v) + '</b></div>').join('') +
+        '<div style="padding:10px 0"><button class="btn" style="width:100%" onclick="window.print()">تحميل الشهادة PDF</button></div>';
+      document.getElementById('c_name').textContent = c.name;
+      document.getElementById('c_course').textContent = c.course;
+      document.getElementById('c_acc').textContent = c.accreditation ? 'Accredited by ' + c.accreditation : '';
+      document.getElementById('c_id').textContent = id;
+      document.getElementById('c_date').textContent = c.date;
+      if (window.qrcode) { const q = window.qrcode(0, 'M'); q.addData(location.origin + location.pathname + '?id=' + id); q.make(); document.getElementById('c_qr').innerHTML = q.createImgTag(3, 0); }
+      if (p.get('print') === '1') setTimeout(() => window.print(), 600);
+    }
+  } catch (e) { console.error(e); bad('مش قادر أتحقق دلوقتي، اتأكد من النت'); }
+}
+</script>
+</body>
+</html>
