@@ -1,19 +1,22 @@
-import { auth, db, fs, signIn, signOut, isAdmin, ADMIN_EMAIL } from './fb.js';
+import { auth, db, fs, signIn, signOut, isAdmin, ADMIN_EMAIL, driveToken } from './fb.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 
 const DEF = window.APP_DATA;
 const $ = (s) => document.querySelector(s);
 const main = $('#main');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const toast = (m) => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); };
-const fail = (e) => { console.error(e); toast('حصلت مشكلة: ' + (e && e.code ? e.code : 'جرّب تاني')); };
+const toast = (m) => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 2800); };
+const fail = (e) => { console.error(e); toast('حصلت مشكلة: ' + (e && (e.code || e.message) ? (e.code || e.message) : 'جرّب تاني')); };
 const today = () => new Date().toLocaleDateString('en-CA');
-const CONTENT_KEYS = ['whatsapp', 'phone', 'email', 'stats', 'courses', 'trainers', 'files', 'partners', 'payment', 'services', 'questions'];
+const num = (n) => Number(n) || 0;
+const money = (n) => num(n).toLocaleString('en-US') + ' ج.م';
+const uid6 = () => Math.random().toString(36).slice(2, 8);
+const CONTENT_KEYS = ['whatsapp', 'phone', 'email', 'courses', 'trainers', 'catalog', 'partners', 'payment', 'questions'];
+const SVCS = { library: 'المكتبة', exams: 'الاختبارات', consult: 'الاستشارات', cert: 'الشهادات' };
 
-let C = {};          // المحتوى الحالي
-let users = [];      // المشتركين
+let C = {};
+let users = [];
 let pendingPays = [];
-let tab = 'home';
 
 // ---------- الدخول ----------
 $('#login').onclick = () => signIn().catch((e) => { if (e.code !== 'auth/popup-closed-by-user') fail(e); });
@@ -22,8 +25,7 @@ onAuthStateChanged(auth, async (u) => {
   if (!u) { $('#panel').style.display = 'none'; $('#gate').style.display = 'flex'; $('#gatemsg').textContent = 'ادخل بإيميل المركز ' + ADMIN_EMAIL; $('#login').style.display = 'inline-block'; return; }
   if (!isAdmin(u)) { $('#gatemsg').innerHTML = 'الإيميل <b dir="ltr">' + esc(u.email) + '</b> مش مسموح له يدخل لوحة التحكم.'; $('#login').style.display = 'inline-block'; $('#login').textContent = 'ادخل بإيميل تاني'; return; }
   $('#gate').style.display = 'none'; $('#panel').style.display = 'flex'; $('#who').textContent = u.email;
-  await loadContent();
-  await loadPayments();
+  try { await loadContent(); await loadPayments(); } catch (e) { fail(e); }
   show('home');
 });
 
@@ -32,8 +34,12 @@ async function loadContent() {
   const d = await fs.getDoc(ref);
   C = {};
   CONTENT_KEYS.forEach((k) => { C[k] = JSON.parse(JSON.stringify(DEF[k] ?? null)); });
-  if (d.exists()) Object.assign(C, d.data());
-  else { await fs.setDoc(ref, C); toast('اتنقل المحتوى الحالي لقاعدة البيانات'); }
+  if (d.exists()) {
+    const x = d.data();
+    Object.assign(C, x);
+    if (!x.catalog) { C.catalog = JSON.parse(JSON.stringify(DEF.catalog)); await fs.setDoc(ref, { catalog: C.catalog }, { merge: true }); }
+    C.courses = (C.courses || []).map((c) => ({ price: '', inst: { on: false, plan: [] }, keepRec: true, lockLate: false, batches: [], ...c }));
+  } else { await fs.setDoc(ref, C); toast('اتنقل المحتوى الحالي لقاعدة البيانات'); }
 }
 async function saveContent(keys, msg) {
   const patch = {}; keys.forEach((k) => { patch[k] = C[k]; });
@@ -51,27 +57,32 @@ async function loadUsers() {
 }
 
 document.querySelectorAll('aside [data-tab]').forEach((b) => b.onclick = () => show(b.dataset.tab));
-async function show(t) {
-  tab = t;
+async function show(t, arg) {
   document.querySelectorAll('aside [data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
   main.innerHTML = '<p class="mut">بيحمّل…</p>';
-  try { await (V[t] || V.home)(); } catch (e) { fail(e); }
+  try { await (V[t] || V.home)(arg); } catch (e) { fail(e); }
   window.scrollTo(0, 0);
 }
 $('#zoom').onclick = () => { $('#zoom').style.display = 'none'; };
-function zoom(src) { $('#zoom img').src = src; $('#zoom').style.display = 'flex'; }
-
-const svcTitle = (id) => (C.services || []).find((s) => s.id === id)?.title || id;
+const zoom = (src) => { $('#zoom img').src = src; $('#zoom').style.display = 'flex'; };
+const courseById = (id) => (C.courses || []).find((c) => c.id === id);
+const itemTitle = (svc, id) => {
+  if (svc === 'course') { const [cid, bid] = id.split('__'); const c = courseById(cid); const b = (c?.batches || []).find((x) => x.id === bid); return (c ? c.en : cid) + (b ? ' — ' + b.label : ''); }
+  if (id === '*') return (C.catalog?.[svc]?.title || svc) + ' — الباقة كاملة';
+  const it = (C.catalog?.[svc]?.items || []).find((x) => x.id === id);
+  return (C.catalog?.[svc]?.title || svc) + ' — ' + (it ? it.t : id);
+};
 const V = {};
 
 // ---------- الرئيسية ----------
 V.home = async () => {
   await loadUsers();
   const certs = await fs.getCountFromServer(fs.collection(db, 'certs')).then((c) => c.data().count).catch(() => '—');
+  const enrolled = users.filter((u) => Object.values(u.courses || {}).some(Boolean)).length;
   main.innerHTML = '<h1>أهلاً، لوحة تحكم المركز</h1>' +
-    '<div class="grid"><div class="stat">المشتركين<b>' + users.length + '</b></div><div class="stat">طلبات دفع مستنية<b style="color:#B35C00">' + pendingPays.length + '</b></div><div class="stat">شهادات صادرة<b>' + certs + '</b></div><div class="stat">مشترك في خدمة مدفوعة<b>' + users.filter((u) => u.purchases && Object.values(u.purchases).some(Boolean)).length + '</b></div></div>' +
-    '<div class="card"><b>أي تعديل بتعمله هنا بيظهر للناس في التطبيق على طول.</b><span class="mut">ابدأ بـ "الخدمات والأسعار والدفع" عشان تكتب أسعار الخدمات ورقم إنستاباي وفودافون كاش.</span>' +
-    '<div class="row"><button class="btn gold" data-go="payments">طلبات الدفع</button><button class="btn line" data-go="services">الأسعار والدفع</button><button class="btn line" data-go="daily">سؤال اليوم</button></div></div>';
+    '<div class="grid"><div class="stat">المشتركين في التطبيق<b>' + users.length + '</b></div><div class="stat">طلبات دفع مستنية<b style="color:#B35C00">' + pendingPays.length + '</b></div><div class="stat">مشترك في كورس<b>' + enrolled + '</b></div><div class="stat">شهادات صادرة<b>' + certs + '</b></div></div>' +
+    '<div class="card"><b>أي تعديل بتعمله هنا بيظهر للناس في التطبيق على طول.</b><span class="mut">أرقام الصفحة الرئيسية في التطبيق بتتحدث لوحدها: الكورسات والملفات من هنا، والفيديوهات والمشتركين من يوتيوب، والشهادات من اللي بتصدره.</span>' +
+    '<div class="row"><button class="btn gold" data-go="payments">طلبات الدفع</button><button class="btn line" data-go="pricing">المحتوى والأسعار</button><button class="btn line" data-go="courses">الكورسات</button></div></div>';
   main.querySelectorAll('[data-go]').forEach((b) => b.onclick = () => show(b.dataset.go));
 };
 
@@ -79,25 +90,57 @@ V.home = async () => {
 V.payments = async () => {
   await loadPayments();
   main.innerHTML = '<h1>طلبات الدفع المستنية</h1>' + (pendingPays.length ? '' : '<div class="card mut">مفيش طلبات جديدة.</div>') +
-    pendingPays.map((p) => '<div class="card"><div class="row"><div class="grow"><b style="font-size:16px">' + esc(p.name) + '</b><div class="mut" dir="ltr" style="text-align:right">' + esc(p.email) + ' · ' + esc(p.phone) + '</div></div>' +
-      '<span class="badge">' + esc(p.serviceTitle || svcTitle(p.service)) + '</span></div>' +
-      '<div class="row" style="align-items:flex-start"><img class="receipt" src="' + esc(p.receipt) + '" alt="صورة التحويل" data-zoom><div class="grow" style="display:flex;flex-direction:column;gap:4px">' +
-      '<div>المبلغ: <b>' + esc(p.amount || '—') + ' ج.م</b></div><div>الوسيلة: <b>' + esc(p.method) + '</b></div><div>رقم العملية: <b dir="ltr">' + esc(p.ref || '—') + '</b></div>' +
-      '<div class="mut">' + (p.createdAt ? new Date(p.createdAt.seconds * 1000).toLocaleString('ar-EG') : '') + '</div>' +
-      '<div class="row" style="margin-top:6px"><button class="btn green" data-ok="' + p.id + '">تفعيل الخدمة</button><button class="btn red" data-no="' + p.id + '">رفض</button></div></div></div></div>').join('');
+    pendingPays.map((p) => {
+      const items = p.items || [{ svc: p.service, id: '*', t: p.serviceTitle, price: p.amount }];
+      return '<div class="card"><div class="row"><div class="grow"><b style="font-size:16px">' + esc(p.name) + '</b><div class="mut" dir="ltr" style="text-align:right">' + esc(p.email) + ' · ' + esc(p.phone) + '</div></div><b style="font-size:18px;color:#084523">' + money(p.total ?? p.amount) + '</b></div>' +
+        '<div class="row" style="align-items:flex-start"><img class="receipt" src="' + esc(p.receipt) + '" alt="صورة التحويل" data-zoom><div class="grow" style="display:flex;flex-direction:column;gap:4px">' +
+        items.map((x) => '<div>• ' + esc(x.t || itemTitle(x.svc, x.id)) + ' — <b>' + money(x.price) + '</b></div>').join('') +
+        '<div class="mut">الوسيلة: ' + esc(p.method) + ' · رقم العملية: <span dir="ltr">' + esc(p.ref || '—') + '</span> · ' + (p.createdAt ? new Date(p.createdAt.seconds * 1000).toLocaleString('ar-EG') : '') + '</div>' +
+        '<div class="row" style="margin-top:6px"><button class="btn green" data-ok="' + p.id + '">تفعيل كل اللي في الطلب</button><button class="btn red" data-no="' + p.id + '">رفض</button></div></div></div></div>';
+    }).join('');
   main.querySelectorAll('[data-zoom]').forEach((i) => i.onclick = () => zoom(i.src));
   main.querySelectorAll('[data-ok]').forEach((b) => b.onclick = () => decide(b.dataset.ok, true, b));
   main.querySelectorAll('[data-no]').forEach((b) => b.onclick = () => decide(b.dataset.no, false, b));
 };
+
+// تفعيل عناصر لمشترك (بيستخدمه الدفع والتفعيل اليدوي)
+async function grant(uid, items) {
+  const uref = fs.doc(db, 'users', uid);
+  const u = (await fs.getDoc(uref)).data() || {};
+  const purchases = {}, courses = {}, seats = {};
+  for (const it of items) {
+    if (it.svc === 'course') {
+      const key = it.id, c = courseById(key.split('__')[0]);
+      purchases['course:' + key] = true;
+      let e = (u.courses || {})[key];
+      const isNew = !e;
+      if (isNew || num(it.inst) <= 1) e = { plan: it.plan || 'full', paid: 1, of: num(it.of) || 1, startAt: (e && e.startAt) || Date.now() };
+      else e = { ...e, paid: Math.max(num(e.paid), num(it.inst)) };
+      if (e.plan === 'inst' && e.paid < e.of) {
+        const days = num(c?.inst?.plan?.[e.paid]?.days);
+        e.nextDue = fs.Timestamp.fromMillis(num(e.startAt) + days * 864e5);
+      } else e.nextDue = null;
+      courses[key] = e;
+      if (isNew) seats[key] = 1;
+    } else purchases[it.svc + ':' + it.id] = true;
+  }
+  const b = fs.writeBatch(db);
+  b.set(uref, { purchases, courses }, { merge: true });
+  for (const key of Object.keys(seats)) {
+    const bd = await fs.getDoc(fs.doc(db, 'batches', key));
+    b.set(fs.doc(db, 'batches', key), { taken: num(bd.exists() ? bd.data().taken : 0) + 1 }, { merge: true });
+  }
+  return b;
+}
 async function decide(id, ok, btn) {
   const p = pendingPays.find((x) => x.id === id); if (!p) return;
   btn.disabled = true;
   try {
-    const b = fs.writeBatch(db);
+    const items = p.items || [{ svc: p.service, id: '*' }];
+    const b = ok ? await grant(p.uid, items) : fs.writeBatch(db);
     b.update(fs.doc(db, 'payments', id), { status: ok ? 'approved' : 'rejected', decidedAt: fs.serverTimestamp() });
-    if (ok) b.set(fs.doc(db, 'users', p.uid), { purchases: { [p.service]: true } }, { merge: true });
     await b.commit();
-    toast(ok ? 'اتفعّلت الخدمة لـ ' + p.name : 'اترفض الطلب');
+    toast(ok ? 'اتفعّل كل اللي في الطلب لـ ' + p.name : 'اترفض الطلب');
     show('payments');
   } catch (e) { btn.disabled = false; fail(e); }
 }
@@ -105,28 +148,245 @@ async function decide(id, ok, btn) {
 // ---------- المشتركين ----------
 V.users = async () => {
   await loadUsers();
-  const svcs = C.services || [];
   const draw = (q) => {
     const list = users.filter((u) => !q || [u.name, u.email, u.phone, u.company].join(' ').toLowerCase().includes(q.toLowerCase()));
-    $('#ulist').innerHTML = '<table class="tbl"><thead><tr><th scope="col">الاسم</th><th scope="col">الموبايل</th><th scope="col">الإيميل</th><th scope="col">الوظيفة / المحافظة</th>' + svcs.map((s) => '<th scope="col">' + esc(s.title) + '</th>').join('') + '</tr></thead><tbody>' +
-      list.map((u) => '<tr><th scope="row" style="color:#1B1B1B">' + esc(u.name) + '<div class="mut">' + esc(u.company || '') + '</div></th><td dir="ltr" style="text-align:right">' + esc(u.phone) + '</td><td dir="ltr" style="text-align:right">' + esc(u.email) + '</td><td>' + esc([u.job, u.gov].filter(Boolean).join(' / ')) + '</td>' +
-        svcs.map((s) => '<td><input type="checkbox" aria-label="' + esc(s.title) + ' لـ ' + esc(u.name) + '" data-u="' + u.uid + '" data-s="' + s.id + '" ' + (u.purchases && u.purchases[s.id] ? 'checked' : '') + ' style="width:20px;min-height:20px;accent-color:#084523"></td>').join('') + '</tr>').join('') + '</tbody></table>';
-    $('#ulist').querySelectorAll('input[type=checkbox]').forEach((c) => c.onchange = async () => {
-      try { await fs.setDoc(fs.doc(db, 'users', c.dataset.u), { purchases: { [c.dataset.s]: c.checked } }, { merge: true }); toast(c.checked ? 'اتفعّلت' : 'اتقفلت'); const u = users.find((x) => x.uid === c.dataset.u); u.purchases = { ...(u.purchases || {}), [c.dataset.s]: c.checked }; }
-      catch (e) { c.checked = !c.checked; fail(e); }
-    });
+    $('#ulist').innerHTML = '<table class="tbl"><thead><tr><th scope="col">الاسم</th><th scope="col">الموبايل</th><th scope="col">الإيميل</th><th scope="col">الوظيفة / المحافظة</th><th scope="col">المفعّل له</th><th scope="col">إجراء</th></tr></thead><tbody>' +
+      list.map((u) => {
+        const n = Object.keys(u.purchases || {}).filter((k) => u.purchases[k]).length;
+        return '<tr><th scope="row" style="color:#1B1B1B">' + esc(u.name) + '<div class="mut">' + esc(u.company || '') + '</div></th><td dir="ltr" style="text-align:right">' + esc(u.phone) + '</td><td dir="ltr" style="text-align:right">' + esc(u.email) + '</td><td>' + esc([u.job, u.gov].filter(Boolean).join(' / ')) + '</td><td>' + n + ' عنصر</td><td><button class="btn line" data-u="' + u.uid + '">تفعيل / إدارة</button></td></tr>';
+      }).join('') + '</tbody></table>';
+    $('#ulist').querySelectorAll('[data-u]').forEach((b) => b.onclick = () => show('activate', b.dataset.u));
   };
-  main.innerHTML = '<h1>المشتركين (' + users.length + ')</h1><div class="row"><input id="uq" class="grow" placeholder="ابحث بالاسم أو الموبايل أو الإيميل" aria-label="بحث"><button class="btn line" id="csv">تنزيل Excel (CSV)</button></div>' +
-    '<p class="mut">علّم على الخدمة عشان تفعّلها لأي مشترك يدوي، أو شيل العلامة عشان تقفلها.</p><div class="scroll" id="ulist"></div>';
+  main.innerHTML = '<h1>المشتركين (' + users.length + ')</h1><div class="row"><input id="uq" class="grow" placeholder="ابحث بالاسم أو الموبايل أو الإيميل" aria-label="بحث"><button class="btn line" id="csv">تنزيل Excel (CSV)</button></div><div class="scroll" id="ulist"></div>';
   draw('');
   $('#uq').oninput = (e) => draw(e.target.value.trim());
   $('#csv').onclick = () => {
-    const head = ['الاسم', 'الموبايل', 'الإيميل', 'الوظيفة', 'المحافظة', 'الشركة', ...svcs.map((s) => s.title)];
-    const rows = users.map((u) => [u.name, u.phone, u.email, u.job, u.gov, u.company, ...svcs.map((s) => (u.purchases && u.purchases[s.id] ? 'مفعّلة' : ''))]);
+    const head = ['الاسم', 'الموبايل', 'الإيميل', 'الوظيفة', 'المحافظة', 'الشركة', 'المفعّل له'];
+    const rows = users.map((u) => [u.name, u.phone, u.email, u.job, u.gov, u.company, Object.keys(u.purchases || {}).filter((k) => u.purchases[k]).map((k) => { const [s, ...r] = k.split(':'); return itemTitle(s, r.join(':')); }).join(' | ')]);
     const csv = '﻿' + [head, ...rows].map((r) => r.map((x) => '"' + String(x ?? '').replace(/"/g, '""') + '"').join(',')).join('\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'Capital-HSE-subscribers.csv'; a.click();
   };
 };
+
+V.activate = async (uid) => {
+  const d = await fs.getDoc(fs.doc(db, 'users', uid));
+  const u = { uid, ...(d.data() || {}) };
+  const P = u.purchases || {};
+  let tab = 'library';
+  const render = () => {
+    let body;
+    if (tab === 'course') {
+      body = (C.courses || []).flatMap((c) => (c.batches || []).map((b) => {
+        const key = c.id + '__' + b.id, on = !!P['course:' + key];
+        const e = (u.courses || {})[key];
+        return '<label class="row" style="padding:8px 0;border-bottom:1px solid #EEE8DC"><input type="checkbox" data-k="course:' + key + '" ' + (on ? 'checked' : '') + ' style="width:20px;min-height:20px;accent-color:#084523"><span class="grow">' + esc(c.en + ' — ' + b.label) + '</span>' + (e && e.plan === 'inst' ? '<span class="badge">قسط ' + e.paid + ' من ' + e.of + '</span>' : '') + '</label>';
+      })).join('') || '<p class="mut">مفيش دفعات. ضيف دفعات من "الكورسات".</p>';
+    } else {
+      const cat = C.catalog?.[tab] || { items: [] };
+      const paid = (cat.items || []).filter((x) => num(x.price) > 0);
+      body = '<label class="row" style="padding:8px 0;border-bottom:1px solid #EEE8DC;font-weight:800;color:#084523"><input type="checkbox" data-k="' + tab + ':*" ' + (P[tab + ':*'] ? 'checked' : '') + ' style="width:20px;min-height:20px;accent-color:#084523">الباقة كاملة (كل العناصر المدفوعة في ' + esc(cat.title || SVCS[tab]) + ')</label>' +
+        (paid.length ? paid.map((x) => '<label class="row" style="padding:8px 0;border-bottom:1px solid #EEE8DC"><input type="checkbox" data-k="' + tab + ':' + x.id + '" ' + (P[tab + ':' + x.id] ? 'checked' : '') + ' style="width:20px;min-height:20px;accent-color:#084523"><span class="grow">' + esc(x.t) + '</span><span class="badge" style="background:#FFF1C7;color:#7A5600">' + money(x.price) + '</span></label>').join('') : '<p class="mut">مفيش عناصر مدفوعة هنا. العناصر المجانية مش محتاجة تفعيل.</p>');
+    }
+    main.innerHTML = '<div class="row"><button class="btn line" id="back">← المشتركين</button></div><h1>تفعيل لـ ' + esc(u.name || u.email) + '</h1><div class="mut" dir="ltr" style="text-align:right">' + esc(u.email) + ' · ' + esc(u.phone || '') + '</div>' +
+      '<div class="row">' + [...Object.keys(SVCS), 'course'].map((s) => '<button class="btn ' + (s === tab ? 'green' : 'line') + '" data-t="' + s + '">' + (s === 'course' ? 'الكورسات' : SVCS[s]) + '</button>').join('') + '</div>' +
+      '<div class="card">' + body + '</div><div class="row"><button class="btn green" id="save" style="height:48px">حفظ التفعيل</button><span class="mut">التفعيل اليدوي للكورس بيتسجّل "مدفوع بالكامل".</span></div>';
+    $('#back').onclick = () => show('users');
+    main.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { collect(); tab = b.dataset.t; render(); });
+    $('#save').onclick = save;
+  };
+  const collect = () => main.querySelectorAll('input[data-k]').forEach((i) => { P[i.dataset.k] = i.checked; });
+  const save = async () => {
+    collect();
+    try {
+      const add = Object.keys(P).filter((k) => P[k] && k.startsWith('course:') && !(u.courses || {})[k.slice(7)]).map((k) => ({ svc: 'course', id: k.slice(7), plan: 'full', inst: 1, of: 1 }));
+      const b = add.length ? await grant(uid, add) : fs.writeBatch(db);
+      const courses = {};
+      Object.keys(P).filter((k) => k.startsWith('course:') && !P[k]).forEach((k) => { courses[k.slice(7)] = null; });
+      b.set(fs.doc(db, 'users', uid), { purchases: P, ...(Object.keys(courses).length ? { courses } : {}) }, { merge: true });
+      await b.commit(); toast('اتحفظ التفعيل');
+      const d2 = await fs.getDoc(fs.doc(db, 'users', uid)); Object.assign(u, d2.data());
+    } catch (e) { fail(e); }
+  };
+  render();
+};
+
+// ---------- المحتوى والأسعار ----------
+V.pricing = async (svcArg) => {
+  const svc = svcArg || 'library';
+  const cat = C.catalog[svc] || (C.catalog[svc] = { title: SVCS[svc], desc: '', bundle: { on: false, price: 0 }, items: [] });
+  const urls = {};
+  await Promise.all((cat.items || []).filter((x) => num(x.price) > 0).map(async (x) => { const d = await fs.getDoc(fs.doc(db, 'paid', svc, 'items', x.id)); urls[x.id] = d.exists() ? d.data().url || '' : ''; }));
+  const row = (x) => '<tr data-id="' + esc(x.id) + '"><td><input data-f="t" value="' + esc(x.t) + '" aria-label="الاسم" style="width:100%"></td><td><input data-f="c" value="' + esc(x.c || '') + '" aria-label="التصنيف" style="width:100%"></td>' +
+    '<td><select data-f="type" aria-label="مجاني أو مدفوع"><option value="free"' + (num(x.price) ? '' : ' selected') + '>مجاني</option><option value="paid"' + (num(x.price) ? ' selected' : '') + '>مدفوع</option></select></td>' +
+    '<td><input data-f="price" type="number" min="0" value="' + (num(x.price) || '') + '" aria-label="السعر" style="width:90px"></td>' +
+    '<td><input data-f="url" dir="ltr" value="' + esc(num(x.price) ? urls[x.id] || '' : x.url || '') + '" aria-label="اللينك" placeholder="https://drive.google.com/..." style="width:100%"></td>' +
+    '<td><input data-f="visible" type="checkbox" ' + (x.visible === false ? '' : 'checked') + ' aria-label="ظاهر" style="width:20px;min-height:20px;accent-color:#084523"></td><td><button class="btn red" data-rm style="height:36px">حذف</button></td></tr>';
+  main.innerHTML = '<h1>المحتوى والأسعار</h1><div class="row">' + Object.keys(SVCS).map((s) => '<button class="btn ' + (s === svc ? 'green' : 'line') + '" data-svc="' + s + '">' + SVCS[s] + '</button>').join('') + '</div>' +
+    '<div class="card"><div class="grid"><label>اسم القسم<input id="p_title" value="' + esc(cat.title) + '"></label><label>وصف قصير<input id="p_desc" value="' + esc(cat.desc || '') + '"></label></div>' +
+    '<div class="row"><label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="b_on" ' + (cat.bundle?.on ? 'checked' : '') + ' style="width:20px;min-height:20px;accent-color:#084523">الباقة كاملة (كل العناصر المدفوعة)</label><label style="flex-direction:row;align-items:center;gap:8px">سعر الباقة<input id="b_price" type="number" min="0" value="' + (num(cat.bundle?.price) || '') + '" style="width:110px"> ج.م</label><span class="mut" id="sum"></span></div></div>' +
+    '<div class="scroll"><table class="tbl"><thead><tr><th scope="col" style="width:24%">الاسم</th><th scope="col" style="width:14%">التصنيف / الوصف</th><th scope="col" style="width:11%">النوع</th><th scope="col" style="width:10%">السعر</th><th scope="col" style="width:27%">اللينك (درايف أو أي لينك)</th><th scope="col" style="width:6%">ظاهر</th><th scope="col" style="width:8%"><br></th></tr></thead><tbody id="rows">' + (cat.items || []).map(row).join('') + '</tbody></table></div>' +
+    '<div class="row"><button class="btn line" id="add">+ عنصر جديد</button><button class="btn line" id="up">ارفع ملف من الجهاز (يتحفظ على درايف)</button><input type="file" id="upfile" style="display:none"><span id="upst" class="mut"></span></div>' +
+    '<div class="row"><button class="btn green" id="save" style="height:50px">حفظ</button><span class="mut">المجاني بيتنزّل لأي حد. المدفوع لينكه بيظهر بس للي اشتراه أو اشترك في الباقة.</span></div>';
+  main.querySelectorAll('[data-svc]').forEach((b) => b.onclick = () => show('pricing', b.dataset.svc));
+  const wire = () => {
+    main.querySelectorAll('[data-rm]').forEach((b) => b.onclick = () => { b.closest('tr').remove(); sum(); });
+    main.querySelectorAll('#rows select, #rows input').forEach((i) => i.oninput = sum);
+  };
+  const sum = () => { let s = 0; main.querySelectorAll('#rows tr').forEach((tr) => { if (tr.querySelector('[data-f=type]').value === 'paid') s += num(tr.querySelector('[data-f=price]').value); }); $('#sum').textContent = 'مجموع العناصر المدفوعة لوحدها: ' + money(s); };
+  wire(); sum();
+  const addRow = (x) => { const t = document.createElement('tbody'); t.innerHTML = row(x); $('#rows').appendChild(t.firstChild); wire(); sum(); };
+  $('#add').onclick = () => addRow({ id: 'i' + uid6(), t: '', c: '', price: 0, visible: true, url: '' });
+  $('#up').onclick = () => $('#upfile').click();
+  $('#upfile').onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try { const r = await driveUpload(f, (p) => { $('#upst').textContent = 'بيترفع ' + p + '%'; }); $('#upst').textContent = 'اترفع ✓'; addRow({ id: 'i' + uid6(), t: f.name.replace(/\.[^.]+$/, ''), c: '', price: 0, visible: true, url: r.url }); }
+    catch (err) { $('#upst').textContent = ''; fail(err); }
+    e.target.value = '';
+  };
+  $('#save').onclick = async () => {
+    const items = []; const paidUrls = {}; let bad = '';
+    main.querySelectorAll('#rows tr').forEach((tr) => {
+      const g = (f) => tr.querySelector('[data-f=' + f + ']');
+      const t = g('t').value.trim(); if (!t) return;
+      const paid = g('type').value === 'paid', price = paid ? num(g('price').value) : 0, url = g('url').value.trim();
+      if (paid && !price) bad = t;
+      items.push({ id: tr.dataset.id, t, c: g('c').value.trim(), price, visible: g('visible').checked, url: paid ? '' : url });
+      if (paid) paidUrls[tr.dataset.id] = url;
+    });
+    if (bad) { toast('اكتب سعر لـ "' + bad + '" أو خليه مجاني'); return; }
+    const old = (cat.items || []).map((x) => x.id);
+    C.catalog[svc] = { title: $('#p_title').value.trim() || SVCS[svc], desc: $('#p_desc').value.trim(), bundle: { on: $('#b_on').checked, price: num($('#b_price').value) }, items };
+    try {
+      const b = fs.writeBatch(db);
+      b.set(fs.doc(db, 'content', 'main'), { catalog: C.catalog }, { merge: true });
+      Object.keys(paidUrls).forEach((id) => b.set(fs.doc(db, 'paid', svc, 'items', id), { url: paidUrls[id] }));
+      old.filter((id) => !items.some((x) => x.id === id)).forEach((id) => b.delete(fs.doc(db, 'paid', svc, 'items', id)));
+      await b.commit(); toast('اتحفظ، وظهر للناس');
+    } catch (e) { fail(e); }
+  };
+};
+
+// ---------- الكورسات ----------
+V.courses = async () => {
+  const card = (c) => '<div class="card" data-c="' + esc(c.id) + '">' +
+    '<div class="row"><h2 class="grow" dir="ltr" style="text-align:right">' + esc(c.en || 'كورس جديد') + '</h2><label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" data-f="visible" ' + (c.visible === false ? '' : 'checked') + ' style="width:20px;min-height:20px;accent-color:#084523">ظاهر</label><button class="btn red" data-rmc>حذف الكورس</button></div>' +
+    '<div class="grid"><label>الاسم بالإنجليزي<input data-f="en" dir="ltr" value="' + esc(c.en) + '"></label><label>الاسم بالعربي<input data-f="ar" value="' + esc(c.ar) + '"></label><label>الاعتماد<input data-f="badge" dir="ltr" value="' + esc(c.badge) + '"></label><label>المدرب<input data-f="trainer" value="' + esc(c.trainer || '') + '"></label><label>سعر الكورس كامل (ج.م)<input data-f="price" type="number" min="0" value="' + (num(c.price) || '') + '"></label></div>' +
+    '<label>هتتعلم إيه (كل نقطة في سطر)<textarea data-f="topics">' + esc((c.topics || []).join('\n')) + '</textarea></label>' +
+    '<div class="item"><label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" data-f="inst" ' + (c.inst?.on ? 'checked' : '') + ' style="width:20px;min-height:20px;accent-color:#084523">متاح بالتقسيط</label>' +
+    '<div data-plan style="display:flex;flex-direction:column;gap:6px">' + ((c.inst?.plan || []).length ? c.inst.plan : [{ amount: '', days: 0 }, { amount: '', days: 30 }]).map((p, i) => planRow(p, i)).join('') + '</div>' +
+    '<div class="row"><button class="btn line" data-addp type="button">+ قسط</button><span class="mut">القسط الأول بيتدفع عند الحجز. كل قسط بعده بيستحق بعد عدد الأيام ده من تاريخ الحجز.</span></div></div>' +
+    '<div class="grid"><label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" data-f="keepRec" ' + (c.keepRec === false ? '' : 'checked') + ' style="width:20px;min-height:20px;accent-color:#084523">التسجيلات تفضل مفتوحة بعد نهاية الكورس</label>' +
+    '<label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" data-f="lockLate" ' + (c.lockLate ? 'checked' : '') + ' style="width:20px;min-height:20px;accent-color:#084523">اقفل الملفات والتسجيلات لو القسط اتأخر</label></div>' +
+    '<b style="color:#084523">الدفعات</b><div class="scroll"><table class="tbl"><thead><tr><th scope="col" style="width:26%">اسم الدفعة</th><th scope="col" style="width:12%">النوع</th><th scope="col" style="width:16%">تبدأ</th><th scope="col" style="width:16%">تنتهي</th><th scope="col" style="width:10%">تحديد عدد</th><th scope="col" style="width:10%">الأماكن</th><th scope="col" style="width:10%"><br></th></tr></thead><tbody data-batches>' + (c.batches || []).map(batchRow).join('') + '</tbody></table></div>' +
+    '<button class="btn line" data-addb type="button" style="align-self:flex-start">+ دفعة جديدة</button></div>';
+  function planRow(p, i) { return '<div class="row" data-p><b style="width:70px">القسط ' + (i + 1) + '</b><input data-pa type="number" min="0" value="' + (num(p.amount) || '') + '" placeholder="المبلغ" aria-label="مبلغ القسط" style="width:110px">' + (i === 0 ? '<span class="mut">عند الحجز</span><input data-pd type="hidden" value="0">' : 'بعد<input data-pd type="number" min="0" value="' + num(p.days) + '" aria-label="عدد الأيام" style="width:80px">يوم من الحجز<button class="btn red" data-rmp type="button" style="height:34px">×</button>') + '</div>'; }
+  function batchRow(b) { return '<tr data-b="' + esc(b.id) + '"><td><input data-bf="label" value="' + esc(b.label) + '" placeholder="مثال: دفعة يناير — حضوري" aria-label="اسم الدفعة" style="width:100%"></td><td><select data-bf="mode" aria-label="النوع"><option' + (b.mode === 'حضوري' ? ' selected' : '') + '>حضوري</option><option' + (b.mode === 'أونلاين' ? ' selected' : '') + '>أونلاين</option></select></td><td><input data-bf="start" type="date" value="' + esc(b.start || '') + '" aria-label="تاريخ البداية"></td><td><input data-bf="end" type="date" value="' + esc(b.end || '') + '" aria-label="تاريخ النهاية"></td><td><input data-bf="limit" type="checkbox" ' + (b.limit ? 'checked' : '') + ' aria-label="تحديد عدد" style="width:20px;min-height:20px;accent-color:#084523"></td><td><input data-bf="seats" type="number" min="0" value="' + (num(b.seats) || '') + '" aria-label="عدد الأماكن" style="width:80px"></td><td><button class="btn red" data-rmb type="button" style="height:36px">حذف</button></td></tr>'; }
+  main.innerHTML = '<h1>الكورسات</h1><p class="mut">السعر، التقسيط، الدفعات وعدد الأماكن. ملفات وتسجيلات كل دفعة من "ملفات الدفعات".</p><div id="clist" style="display:flex;flex-direction:column;gap:14px">' + (C.courses || []).map(card).join('') + '</div>' +
+    '<div class="row"><button class="btn line" id="addc">+ كورس جديد</button><button class="btn green" id="save" style="height:50px">حفظ</button></div>';
+  const wire = () => {
+    main.querySelectorAll('[data-rmc]').forEach((b) => b.onclick = () => { if (confirmDel(b)) b.closest('[data-c]').remove(); });
+    main.querySelectorAll('[data-addp]').forEach((b) => b.onclick = () => { const box = b.closest('.item').querySelector('[data-plan]'); const d = document.createElement('div'); d.innerHTML = planRow({ amount: '', days: 30 * box.children.length }, box.children.length); box.appendChild(d.firstChild); wire(); });
+    main.querySelectorAll('[data-rmp]').forEach((b) => b.onclick = () => { const box = b.closest('[data-plan]'); b.closest('[data-p]').remove(); [...box.children].forEach((r, i) => { r.querySelector('b').textContent = 'القسط ' + (i + 1); }); });
+    main.querySelectorAll('[data-addb]').forEach((b) => b.onclick = () => { const t = document.createElement('tbody'); t.innerHTML = batchRow({ id: 'b' + uid6(), label: '', mode: 'حضوري' }); b.closest('[data-c]').querySelector('[data-batches]').appendChild(t.firstChild); wire(); });
+    main.querySelectorAll('[data-rmb]').forEach((b) => b.onclick = () => b.closest('tr').remove());
+  };
+  const confirmDel = (b) => { if (b.dataset.sure) return true; b.dataset.sure = '1'; b.textContent = 'دوس تاني للتأكيد'; return false; };
+  wire();
+  $('#addc').onclick = () => { const d = document.createElement('div'); d.innerHTML = card({ id: 'c' + uid6(), en: '', ar: '', badge: 'NASP', batches: [], topics: [] }); $('#clist').appendChild(d.firstChild); wire(); };
+  $('#save').onclick = async () => {
+    const out = [];
+    main.querySelectorAll('[data-c]').forEach((el) => {
+      const g = (f) => el.querySelector('[data-f=' + f + ']');
+      const en = g('en').value.trim(); if (!en) return;
+      const plan = [...el.querySelectorAll('[data-p]')].map((r) => ({ amount: num(r.querySelector('[data-pa]').value), days: num(r.querySelector('[data-pd]').value) }));
+      const batches = [...el.querySelectorAll('[data-b]')].map((tr) => { const q = (f) => tr.querySelector('[data-bf=' + f + ']'); return { id: tr.dataset.b, label: q('label').value.trim() || 'دفعة', mode: q('mode').value, start: q('start').value, end: q('end').value, limit: q('limit').checked, seats: num(q('seats').value) }; });
+      const old = courseById(el.dataset.c) || {};
+      out.push({ ...old, id: el.dataset.c, en, ar: g('ar').value.trim(), badge: g('badge').value.trim(), trainer: g('trainer').value.trim(), price: num(g('price').value), topics: g('topics').value.split('\n').map((s) => s.trim()).filter(Boolean), visible: g('visible').checked, inst: { on: g('inst').checked, plan }, keepRec: g('keepRec').checked, lockLate: g('lockLate').checked, batches });
+    });
+    const bad = out.find((c) => c.inst.on && c.inst.plan.length > 1 && c.inst.plan.reduce((s, p) => s + p.amount, 0) <= 0);
+    if (bad) { toast('اكتب مبالغ الأقساط لكورس ' + bad.en); return; }
+    C.courses = out;
+    try {
+      const b = fs.writeBatch(db);
+      b.set(fs.doc(db, 'content', 'main'), { courses: C.courses }, { merge: true });
+      out.forEach((c) => {
+        b.set(fs.doc(db, 'courseCfg', c.id), { keepRec: c.keepRec, lockLate: c.lockLate });
+        c.batches.forEach((bt) => b.set(fs.doc(db, 'batches', c.id + '__' + bt.id), { label: bt.label, endAt: fs.Timestamp.fromMillis(bt.end ? Date.parse(bt.end + 'T23:59:59') : Date.now() + 365 * 864e5) }, { merge: true }));
+      });
+      await b.commit(); toast('اتحفظ، وظهر للناس');
+    } catch (e) { fail(e); }
+  };
+};
+
+// ---------- ملفات الدفعات (لينك المحاضرات، الملفات، التسجيلات) ----------
+V.materials = async (keyArg) => {
+  const keys = (C.courses || []).flatMap((c) => (c.batches || []).map((b) => [c.id + '__' + b.id, c.en + ' — ' + b.label]));
+  if (!keys.length) { main.innerHTML = '<h1>ملفات الدفعات</h1><div class="card mut">ضيف دفعات من "الكورسات" الأول.</div>'; return; }
+  const key = keyArg || keys[0][0];
+  const fd = await fs.getDoc(fs.doc(db, 'coursefiles', key)); const rd = await fs.getDoc(fs.doc(db, 'courserecs', key));
+  const F = fd.exists() ? fd.data() : { zoom: '', files: [] }; const R = rd.exists() ? rd.data() : { items: [] };
+  F.files = F.files || []; R.items = R.items || [];
+  const list = (arr, kind) => arr.map((x, i) => '<div class="row" style="padding:6px 0;border-bottom:1px solid #EEE8DC"><span class="grow">' + esc(x.t) + '</span><a href="' + esc(x.url) + '" target="_blank">فتح</a><button class="btn red" style="height:34px" data-del="' + kind + ':' + i + '">حذف</button></div>').join('') || '<p class="mut">لسه مفيش.</p>';
+  main.innerHTML = '<h1>ملفات الدفعات</h1><label>الدفعة<select id="m_key">' + keys.map((k) => '<option value="' + k[0] + '"' + (k[0] === key ? ' selected' : '') + '>' + esc(k[1]) + '</option>').join('') + '</select></label>' +
+    '<div class="card"><label>لينك المحاضرات الأونلاين (زووم / ميت)<input id="m_zoom" dir="ltr" value="' + esc(F.zoom || '') + '" placeholder="https://zoom.us/..."></label><button class="btn green" id="m_zsave" style="align-self:flex-start">حفظ اللينك</button></div>' +
+    ['files', 'recs'].map((kind) => '<div class="card"><h2>' + (kind === 'files' ? 'ملفات الكورس' : 'التسجيلات') + '</h2>' +
+      '<label class="drop" data-drop="' + kind + '" style="border:2px dashed #B9B09B;background:#FBF8F1;border-radius:12px;min-height:90px;display:flex;align-items:center;justify-content:center;color:#5A645D;font-weight:700;cursor:pointer;text-align:center;padding:10px">اسحب ' + (kind === 'files' ? 'الملف' : 'الفيديو') + ' هنا، أو دوس واختار من الجهاز<input type="file" data-in="' + kind + '" ' + (kind === 'recs' ? 'accept="video/*"' : '') + ' style="display:none"></label><div class="mut" data-st="' + kind + '"></div>' +
+      '<div class="row"><input class="grow" data-ln="' + kind + '" dir="ltr" placeholder="أو الصق لينك"><input data-lt="' + kind + '" placeholder="الاسم"><button class="btn line" data-addln="' + kind + '">إضافة</button></div>' +
+      '<div>' + list(kind === 'files' ? F.files : R.items, kind) + '</div></div>').join('') +
+    '<p class="mut">اللي بترفعه هنا بيتحفظ على جوجل درايف بتاع المركز، وبيظهر لمشتركين الدفعة دي بس. أول رفع هيطلب منك تسمح للوحة تستخدم درايف.</p>';
+  $('#m_key').onchange = (e) => show('materials', e.target.value);
+  $('#m_zsave').onclick = async () => { try { await fs.setDoc(fs.doc(db, 'coursefiles', key), { zoom: $('#m_zoom').value.trim(), files: F.files }, { merge: true }); toast('اتحفظ'); } catch (e) { fail(e); } };
+  const persist = async (kind) => {
+    if (kind === 'files') await fs.setDoc(fs.doc(db, 'coursefiles', key), { zoom: $('#m_zoom').value.trim(), files: F.files }, { merge: true });
+    else await fs.setDoc(fs.doc(db, 'courserecs', key), { items: R.items });
+  };
+  const addItem = async (kind, t, url) => { (kind === 'files' ? F.files : R.items).push({ t, url, at: Date.now() }); await persist(kind); toast('اتضاف، وظهر للمشتركين'); show('materials', key); };
+  const upload = async (kind, f) => {
+    const st = main.querySelector('[data-st=' + kind + ']');
+    try { const r = await driveUpload(f, (p) => { st.textContent = 'بيترفع ' + p + '%'; }); await addItem(kind, f.name.replace(/\.[^.]+$/, ''), r.url); }
+    catch (e) { st.textContent = ''; fail(e); }
+  };
+  main.querySelectorAll('[data-in]').forEach((i) => i.onchange = (e) => { const f = e.target.files[0]; if (f) upload(i.dataset.in, f); });
+  main.querySelectorAll('[data-drop]').forEach((d) => {
+    d.ondragover = (e) => { e.preventDefault(); d.style.background = '#E7EFE9'; };
+    d.ondragleave = () => { d.style.background = '#FBF8F1'; };
+    d.ondrop = (e) => { e.preventDefault(); d.style.background = '#FBF8F1'; const f = e.dataTransfer.files[0]; if (f) upload(d.dataset.drop, f); };
+  });
+  main.querySelectorAll('[data-addln]').forEach((b) => b.onclick = () => { const k = b.dataset.addln; const url = main.querySelector('[data-ln=' + k + ']').value.trim(); const t = main.querySelector('[data-lt=' + k + ']').value.trim() || (k === 'files' ? 'ملف' : 'تسجيل'); if (!/^https?:\/\//.test(url)) { toast('الصق لينك صحيح'); return; } addItem(k, t, url).catch(fail); });
+  main.querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => { const [k, i] = b.dataset.del.split(':'); (k === 'files' ? F.files : R.items).splice(Number(i), 1); try { await persist(k); show('materials', key); } catch (e) { fail(e); } });
+};
+
+// رفع ملف على جوجل درايف بتاع المركز، والملف بيتعمل "أي حد معاه اللينك يقدر يشوفه"
+async function driveFolder(tok) {
+  const m = await fs.getDoc(fs.doc(db, 'meta', 'drive'));
+  if (m.exists() && m.data().folder) return m.data().folder;
+  const r = await fetch('https://www.googleapis.com/drive/v3/files?fields=id', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Capital HSE App Files', mimeType: 'application/vnd.google-apps.folder' }) });
+  if (!r.ok) throw new Error('Drive ' + r.status + ' — اتأكد إن Google Drive API متفعّلة');
+  const id = (await r.json()).id;
+  await fs.setDoc(fs.doc(db, 'meta', 'drive'), { folder: id });
+  return id;
+}
+async function driveUpload(file, onProgress) {
+  const tok = await driveToken();
+  const folder = await driveFolder(tok);
+  const init = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': file.type || 'application/octet-stream', 'X-Upload-Content-Length': String(file.size) },
+    body: JSON.stringify({ name: file.name, parents: [folder] })
+  });
+  if (!init.ok) throw new Error('Drive ' + init.status + ' — اتأكد إن Google Drive API متفعّلة');
+  const loc = init.headers.get('Location');
+  const id = await new Promise((res, rej) => {
+    const x = new XMLHttpRequest();
+    x.open('PUT', loc);
+    x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.round(e.loaded / e.total * 100)); };
+    x.onload = () => { if (x.status >= 200 && x.status < 300) res(JSON.parse(x.responseText).id); else rej(new Error('Drive upload ' + x.status)); };
+    x.onerror = () => rej(new Error('النت فصل أثناء الرفع'));
+    x.send(file);
+  });
+  await fetch('https://www.googleapis.com/drive/v3/files/' + id + '/permissions', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'reader', type: 'anyone' }) });
+  return { id, url: 'https://drive.google.com/file/d/' + id + '/preview' };
+}
 
 // ---------- الشهادات ----------
 V.certs = async () => {
@@ -145,9 +405,7 @@ V.certs = async () => {
       '<td><div class="row"><a class="btn line" style="display:inline-flex;align-items:center;text-decoration:none" target="_blank" href="' + esc(base + '?id=' + c.id) + '">عرض</a><button class="btn red" data-rev="' + esc(c.id) + '" data-v="' + (c.revoked ? '0' : '1') + '">' + (c.revoked ? 'إرجاع' : 'إلغاء') + '</button></div></td></tr>').join('') + '</tbody></table></div>';
   $('#c_user').onchange = (e) => { const u = users.find((x) => x.uid === e.target.value); if (u) $('#c_name').value = u.name || ''; };
   $('#c_course').onchange = (e) => { $('#c_acc').value = e.target.selectedOptions[0].dataset.badge || ''; };
-  main.querySelectorAll('[data-rev]').forEach((b) => b.onclick = async () => {
-    try { await fs.updateDoc(fs.doc(db, 'certs', b.dataset.rev), { revoked: b.dataset.v === '1' }); toast('اتحفظ'); show('certs'); } catch (e) { fail(e); }
-  });
+  main.querySelectorAll('[data-rev]').forEach((b) => b.onclick = async () => { try { await fs.updateDoc(fs.doc(db, 'certs', b.dataset.rev), { revoked: b.dataset.v === '1' }); toast('اتحفظ'); show('certs'); } catch (e) { fail(e); } });
   $('#c_issue').onclick = async () => {
     const name = $('#c_name').value.trim(); if (name.length < 3) { toast('اكتب اسم المتدرب'); return; }
     const uid = $('#c_user').value || null; const u = users.find((x) => x.uid === uid);
@@ -203,119 +461,20 @@ V.notifs = async () => {
   main.querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => { try { await fs.deleteDoc(fs.doc(db, 'notifications', b.dataset.del)); show('notifs'); } catch (e) { fail(e); } });
 };
 
-// ---------- محرر القوائم ----------
-// fields: [{k, l, type?: 'text'|'lines'|'check', dir?}]
-function listEditor(id, items, fields, addLabel) {
-  const rows = (items || []).map((it, i) => '<div class="item" data-i="' + i + '"><div class="grid">' + fields.map((f) => fieldHtml(f, it[f.k])).join('') + '</div><div class="row"><button class="btn line" data-up type="button">↑</button><button class="btn red" data-rm type="button">حذف</button></div></div>').join('');
-  return '<div id="' + id + '" style="display:flex;flex-direction:column;gap:10px">' + rows + '</div><button class="btn line" type="button" data-add="' + id + '">+ ' + addLabel + '</button>';
-}
-function fieldHtml(f, v) {
-  if (f.type === 'check') return '<label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" data-k="' + f.k + '" ' + (v !== false ? 'checked' : '') + ' style="width:20px;min-height:20px;accent-color:#084523">' + f.l + '</label>';
-  if (f.type === 'lines') return '<label style="grid-column:1/-1">' + f.l + '<textarea data-k="' + f.k + '" data-lines="1">' + esc((v || []).join('\n')) + '</textarea></label>';
-  if (f.type === 'area') return '<label style="grid-column:1/-1">' + f.l + '<textarea data-k="' + f.k + '">' + esc(v || '') + '</textarea></label>';
-  return '<label>' + f.l + '<input data-k="' + f.k + '" value="' + esc(v ?? '') + '"' + (f.dir ? ' dir="' + f.dir + '"' : '') + (f.ro ? ' readonly style="background:#F4EFE4"' : '') + '></label>';
-}
-function readList(id) {
-  return [...document.querySelectorAll('#' + id + ' > .item')].map((el) => {
-    const o = {};
-    el.querySelectorAll('[data-k]').forEach((inp) => {
-      if (inp.type === 'checkbox') o[inp.dataset.k] = inp.checked;
-      else if (inp.dataset.lines) o[inp.dataset.k] = inp.value.split('\n').map((s) => s.trim()).filter(Boolean);
-      else o[inp.dataset.k] = inp.value.trim();
-    });
-    return o;
-  });
-}
-function wireList(id, fields) {
-  const box = document.getElementById(id);
-  const add = document.querySelector('[data-add="' + id + '"]');
-  const wireItem = (el) => {
-    el.querySelector('[data-rm]').onclick = () => el.remove();
-    el.querySelector('[data-up]').onclick = () => { if (el.previousElementSibling) box.insertBefore(el, el.previousElementSibling); };
-  };
-  box.querySelectorAll('.item').forEach(wireItem);
-  add.onclick = () => {
-    const d = document.createElement('div'); d.className = 'item';
-    d.innerHTML = '<div class="grid">' + fields.filter((f) => !f.ro).map((f) => fieldHtml(f, f.type === 'check' ? true : '')).join('') + '</div><div class="row"><button class="btn line" data-up type="button">↑</button><button class="btn red" data-rm type="button">حذف</button></div>';
-    box.appendChild(d); wireItem(d);
-  };
-}
-
-// ---------- الخدمات والأسعار والدفع ----------
-const SVC_FIELDS = [{ k: 'id', l: 'الكود (ماتغيّروش)', dir: 'ltr', ro: true }, { k: 'title', l: 'اسم الخدمة' }, { k: 'price', l: 'السعر بالجنيه' }, { k: 'enabled', l: 'ظاهرة في التطبيق', type: 'check' }, { k: 'desc', l: 'الوصف', type: 'area' }];
-V.services = async () => {
+// ---------- التواصل والدفع والمدربين ----------
+V.contact = async () => {
   const P = C.payment || {};
-  main.innerHTML = '<h1>الخدمات والأسعار والدفع</h1>' +
-    '<div class="card"><h2>بيانات التحويل</h2><div class="grid"><label>عنوان إنستاباي<input id="p_ip" dir="ltr" value="' + esc(P.instapay) + '" placeholder="name@instapay"></label><label>رقم فودافون كاش<input id="p_vf" dir="ltr" value="' + esc(P.vodafone) + '" placeholder="01xxxxxxxxx"></label></div>' +
-    '<label>ملحوظة تحت زرار الدفع<input id="p_note" value="' + esc(P.note) + '"></label></div>' +
-    '<div class="card"><h2>الخدمات المدفوعة</h2><span class="mut">السعر الفاضي بيظهر "السعر بيتحدد قريباً" ومش بيسمح بالدفع.</span>' + listEditor('svc', C.services, SVC_FIELDS, 'خدمة جديدة') + '</div>' +
+  main.innerHTML = '<h1>التواصل والدفع والمدربين</h1>' +
+    '<div class="card"><h2>بيانات التحويل</h2><div class="grid"><label>عنوان إنستاباي<input id="p_ip" dir="ltr" value="' + esc(P.instapay) + '" placeholder="name@instapay"></label><label>رقم فودافون كاش<input id="p_vf" dir="ltr" value="' + esc(P.vodafone) + '" placeholder="01xxxxxxxxx"></label></div><label>ملحوظة تحت زرار الدفع<input id="p_note" value="' + esc(P.note) + '"></label></div>' +
+    '<div class="card"><h2>التواصل</h2><div class="grid"><label>رقم الواتساب (بالصيغة الدولية من غير +)<input id="k_wa" dir="ltr" value="' + esc(C.whatsapp) + '" placeholder="201276061403"></label><label>رقم الاتصال<input id="k_ph" dir="ltr" value="' + esc(C.phone) + '"></label><label>الإيميل<input id="k_em" dir="ltr" value="' + esc(C.email) + '"></label></div>' +
+    '<label>الشركاء (كل شريك في سطر)<textarea id="k_pt">' + esc((C.partners || []).join('\n')) + '</textarea></label></div>' +
+    '<div class="card"><h2>المدربين (كل مدرب في سطر: الاسم | النبذة)</h2><textarea id="k_tr" style="min-height:110px">' + esc((C.trainers || []).map((t) => t.name + ' | ' + t.bio).join('\n')) + '</textarea></div>' +
     '<button class="btn green" id="save" style="height:50px">حفظ</button>';
-  wireList('svc', SVC_FIELDS);
-  document.querySelector('[data-add="svc"]').style.display = 'none';
   $('#save').onclick = async () => {
     C.payment = { instapay: $('#p_ip').value.trim(), vodafone: $('#p_vf').value.trim(), note: $('#p_note').value.trim() };
-    C.services = readList('svc');
-    try { await saveContent(['payment', 'services']); } catch (e) { fail(e); }
-  };
-};
-
-// ---------- المكتبة والمحتوى المدفوع ----------
-V.library = async () => {
-  const get = async (id) => { const d = await fs.getDoc(fs.doc(db, 'paid', id)); return d.exists() ? d.data() : { items: [], note: '' }; };
-  const lib = await get('library');
-  const titles = C.files || [];
-  const libItems = lib.items && lib.items.length ? lib.items : titles.map((f) => ({ t: f.t, c: f.c, url: '' }));
-  const others = (C.services || []).filter((s) => s.id !== 'library');
-  const paid = {}; for (const s of others) paid[s.id] = await get(s.id);
-  const LIB = [{ k: 't', l: 'اسم الملف' }, { k: 'c', l: 'التصنيف' }, { k: 'url', l: 'لينك الملف (جوجل درايف)', dir: 'ltr' }];
-  const ITEM = [{ k: 't', l: 'العنوان' }, { k: 'url', l: 'اللينك', dir: 'ltr' }];
-  main.innerHTML = '<h1>المكتبة والمحتوى المدفوع</h1>' +
-    '<div class="card"><h2>ملفات المكتبة</h2><span class="mut">اسم الملف بيظهر للكل، واللينك بيظهر للمشتركين في باقة المكتبة بس. ارفع الملف على جوجل درايف وخليه "أي حد معاه اللينك" وحط اللينك هنا.</span>' + listEditor('lib', libItems, LIB, 'ملف جديد') + '</div>' +
-    others.map((s) => '<div class="card"><h2>' + esc(s.title) + '</h2><span class="mut">ده اللي بيظهر للمتدرب بعد ما الخدمة تتفعّل له.</span><label>رسالة للمشترك<textarea id="note_' + s.id + '">' + esc(paid[s.id].note || '') + '</textarea></label>' + listEditor('items_' + s.id, paid[s.id].items, ITEM, 'لينك جديد') + '</div>').join('') +
-    '<button class="btn green" id="save" style="height:50px">حفظ</button>';
-  wireList('lib', LIB); others.forEach((s) => wireList('items_' + s.id, ITEM));
-  $('#save').onclick = async () => {
-    try {
-      const items = readList('lib').filter((x) => x.t);
-      C.files = items.map((x) => ({ t: x.t, c: x.c }));
-      const b = fs.writeBatch(db);
-      b.set(fs.doc(db, 'paid', 'library'), { items });
-      others.forEach((s) => b.set(fs.doc(db, 'paid', s.id), { note: $('#note_' + s.id).value.trim(), items: readList('items_' + s.id).filter((x) => x.t && x.url) }));
-      b.set(fs.doc(db, 'content', 'main'), { files: C.files }, { merge: true });
-      await b.commit(); toast('اتحفظ، وظهر للناس');
-    } catch (e) { fail(e); }
-  };
-};
-
-// ---------- الكورسات والمدربين ----------
-V.courses = async () => {
-  const CF = [{ k: 'id', l: 'كود قصير بالإنجليزي', dir: 'ltr' }, { k: 'en', l: 'الاسم بالإنجليزي', dir: 'ltr' }, { k: 'ar', l: 'الاسم بالعربي' }, { k: 'badge', l: 'الاعتماد (NASP / CAPITAL)', dir: 'ltr' }, { k: 'trainer', l: 'المدرب' }, { k: 'duration', l: 'المدة' }, { k: 'nextBatch', l: 'الدفعة الجاية' }, { k: 'topics', l: 'هتتعلم إيه (كل نقطة في سطر)', type: 'lines' }];
-  const TF = [{ k: 'name', l: 'الاسم' }, { k: 'bio', l: 'نبذة' }];
-  const SF = [{ k: 'n', l: 'الرقم' }, { k: 'l', l: 'الوصف' }];
-  main.innerHTML = '<h1>الكورسات والمدربين</h1><div class="card"><h2>الكورسات</h2>' + listEditor('crs', C.courses, CF, 'كورس جديد') + '</div>' +
-    '<div class="card"><h2>المدربين</h2>' + listEditor('trn', C.trainers, TF, 'مدرب جديد') + '</div>' +
-    '<div class="card"><h2>أرقام الصفحة الرئيسية</h2>' + listEditor('sts', C.stats, SF, 'رقم جديد') + '</div>' +
-    '<button class="btn green" id="save" style="height:50px">حفظ</button>';
-  wireList('crs', CF); wireList('trn', TF); wireList('sts', SF);
-  $('#save').onclick = async () => {
-    const crs = readList('crs').filter((c) => c.en);
-    crs.forEach((c, i) => { if (!c.id) c.id = 'c' + (i + 1) + '_' + Date.now().toString(36); });
-    C.courses = crs; C.trainers = readList('trn').filter((t) => t.name); C.stats = readList('sts').filter((s) => s.n);
-    try { await saveContent(['courses', 'trainers', 'stats']); } catch (e) { fail(e); }
-  };
-};
-
-// ---------- بيانات التواصل ----------
-V.contact = async () => {
-  main.innerHTML = '<h1>بيانات التواصل</h1><div class="card"><div class="grid">' +
-    '<label>رقم الواتساب (بالصيغة الدولية من غير +)<input id="k_wa" dir="ltr" value="' + esc(C.whatsapp) + '" placeholder="201276061403"></label>' +
-    '<label>رقم الاتصال<input id="k_ph" dir="ltr" value="' + esc(C.phone) + '"></label>' +
-    '<label>الإيميل<input id="k_em" dir="ltr" value="' + esc(C.email) + '"></label></div>' +
-    '<label>الشركاء (كل شريك في سطر)<textarea id="k_pt">' + esc((C.partners || []).join('\n')) + '</textarea></label></div>' +
-    '<button class="btn green" id="save" style="height:50px">حفظ</button>';
-  $('#save').onclick = async () => {
     C.whatsapp = $('#k_wa').value.replace(/\D/g, ''); C.phone = $('#k_ph').value.trim(); C.email = $('#k_em').value.trim();
     C.partners = $('#k_pt').value.split('\n').map((s) => s.trim()).filter(Boolean);
-    try { await saveContent(['whatsapp', 'phone', 'email', 'partners']); } catch (e) { fail(e); }
+    C.trainers = $('#k_tr').value.split('\n').map((l) => l.split('|')).filter((x) => x[0].trim()).map((x) => ({ name: x[0].trim(), bio: (x[1] || '').trim() }));
+    try { await saveContent(['payment', 'whatsapp', 'phone', 'email', 'partners', 'trainers']); } catch (e) { fail(e); }
   };
 };

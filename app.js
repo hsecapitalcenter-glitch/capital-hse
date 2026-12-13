@@ -6,7 +6,8 @@
   var state = {
     vcat: 'all', libTab: 'files', mode: 'حضوري', l: 3, s: 4, w: 5, legs: 2, a: 60, swl: 5,
     user: null, profile: null, score: null, rank: null, certs: null, payments: null,
-    notifs: [], paid: {}, daily: undefined, answered: null, board: null, receipt: '', method: 'إنستاباي', busy: false
+    notifs: [], daily: undefined, answered: null, board: null, receipt: '', method: 'إنستاباي', busy: false,
+    cart: [], cfilter: 'all', cfiles: {}, crecs: {}, batches: {}, selBatch: null, selPlan: 'full', yt: {}, certCount: null
   };
 
   // ---------- helpers ----------
@@ -19,9 +20,38 @@
   function today() { return new Date().toLocaleDateString('en-CA'); }
   function yesterday() { var d = new Date(); d.setDate(d.getDate() - 1); return d.toLocaleDateString('en-CA'); }
   function fb() { return window.FB && window.FB.db ? window.FB : null; }
-  function service(id) { return (D.services || []).filter(function (s) { return s.id === id; })[0]; }
-  function owns(id) { return !!(state.profile && state.profile.purchases && state.profile.purchases[id]); }
-  function price(s) { return s && s.price ? esc(s.price) + ' ج.م' : 'السعر بيتحدد قريباً'; }
+  function num(p) { return Number(p) || 0; }
+  function money(n) { return num(n).toLocaleString('en-US') + ' ج.م'; }
+  function owns(key) { return !!(state.profile && state.profile.purchases && state.profile.purchases[key]); }
+  function ownsItem(svc, id) { return owns(svc + ':' + id) || owns(svc + ':*'); }
+  function cat(svc) { return (D.catalog || {})[svc]; }
+  function visibleItems(svc) { var c = cat(svc); return c ? (c.items || []).filter(function (x) { return x.visible !== false; }) : []; }
+  function inCart(svc, id) { return state.cart.some(function (c) { return c.svc === svc && c.id === id; }); }
+  function saveCart() { store('cc_cart', JSON.stringify(state.cart)); }
+  function pendingKey(svc, id) {
+    return (state.payments || []).some(function (p) { return p.status === 'pending' && (p.items || []).some(function (x) { return x.svc === svc && (x.id === id || x.id === '*'); }); });
+  }
+  function chip(text, kind) {
+    var c = { free: ['#E3F2E7', '#0E6B3A'], price: ['#FFF1C7', '#7A5600'], own: ['#E7EFE9', '#084523'], cart: ['#084523', '#F2B21B'], wait: ['#FFF7E0', '#7A5600'], off: ['#EEE8DC', '#5A645D'] }[kind];
+    return '<span class="tag" style="background:' + c[0] + ';color:' + c[1] + '">' + esc(text) + '</span>';
+  }
+  function itemChip(svc, it) {
+    if (ownsItem(svc, it.id)) return chip('✓ عندك', 'own');
+    if (!num(it.price)) return chip('مجاني', 'free');
+    if (pendingKey(svc, it.id)) return chip('قيد المراجعة', 'wait');
+    if (inCart(svc, it.id) || inCart(svc, '*')) return chip('✓ في السلة', 'cart');
+    return chip(money(it.price), 'price');
+  }
+  function kfmt(n) { n = num(n); return n >= 1000 ? (Math.round(n / 100) / 10) + 'K' : String(n); }
+  function enrollKeys() { var c = (state.profile && state.profile.courses) || {}; return Object.keys(c).filter(function (k) { return c[k]; }); }
+  function courseById(id) { return (D.courses || []).filter(function (c) { return c.id === id; })[0]; }
+  function batchOf(c, bid) { return (c && c.batches || []).filter(function (b) { return b.id === bid; })[0]; }
+  function seatsLeft(c, b) {
+    if (!b.limit) return Infinity;
+    var t = (state.batches[c.id + '__' + b.id] || {}).taken || 0;
+    return Math.max(0, num(b.seats) - t);
+  }
+  function fmtDate(ts) { if (!ts) return ''; var d = ts.toDate ? ts.toDate() : new Date(ts.seconds ? ts.seconds * 1000 : ts); return d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }); }
   function fail(e) { console.error(e); toast('حصلت مشكلة، جرّب تاني'); }
 
   var I = {
@@ -62,6 +92,8 @@
     F.fs.getDoc(F.fs.doc(F.db, 'content', 'main')).then(function (d) {
       if (d.exists()) { var c = d.data(); Object.keys(c).forEach(function (k) { if (c[k] !== undefined && c[k] !== null && c[k] !== '') D[k] = c[k]; }); rerender(); }
     }).catch(function (e) { console.warn('content', e); });
+    F.fs.getCountFromServer(F.fs.collection(F.db, 'certs')).then(function (c) { state.certCount = c.data().count; rerender(); }).catch(function () {});
+    loadBatches();
     F.fs.getDocs(F.fs.query(F.fs.collection(F.db, 'notifications'), F.fs.orderBy('createdAt', 'desc'), F.fs.limit(20))).then(function (qs) {
       state.notifs = qs.docs.map(function (d) { var x = d.data(); return { t: x.t, ts: x.createdAt && x.createdAt.toMillis ? x.createdAt.toMillis() : 0 }; });
       rerender();
@@ -69,7 +101,7 @@
   }
 
   function loadUser(u) {
-    state.user = u; state.profile = null; state.score = null; state.rank = null; state.certs = null; state.payments = null; state.paid = {}; state.answered = null; state.daily = undefined; state.board = undefined;
+    state.user = u; state.profile = null; state.score = null; state.rank = null; state.certs = null; state.payments = null; state.cfiles = {}; state.crecs = {}; state.answered = null; state.daily = undefined; state.board = undefined;
     var F = fb();
     if (!u || !F) { rerender(); return; }
     F.fs.getDoc(F.fs.doc(F.db, 'users', u.uid)).then(function (d) {
@@ -91,11 +123,24 @@
       state.rank = c.data().count + 1; rerender();
     }).catch(function () {});
   }
-  function loadPaid(id) {
-    var F = fb(); if (!F || state.paid[id] !== undefined) return;
-    state.paid[id] = null;
-    F.fs.getDoc(F.fs.doc(F.db, 'paid', id)).then(function (d) { state.paid[id] = d.exists() ? d.data() : { items: [] }; rerender(); })
-      .catch(function () { state.paid[id] = { items: [], denied: true }; rerender(); });
+  function loadPaidItem(svc, id, cb) {
+    var F = fb(); if (!F) return;
+    F.fs.getDoc(F.fs.doc(F.db, 'paid', svc, 'items', id)).then(function (d) { cb(d.exists() ? d.data() : null); })
+      .catch(function (e) { console.warn(e); toast('مش متاح دلوقتي'); });
+  }
+  function loadCourseDocs(key) {
+    var F = fb(); if (!F || state.cfiles[key] !== undefined) return;
+    state.cfiles[key] = null; state.crecs[key] = null;
+    F.fs.getDoc(F.fs.doc(F.db, 'coursefiles', key)).then(function (d) { state.cfiles[key] = d.exists() ? d.data() : {}; rerender(); })
+      .catch(function () { state.cfiles[key] = { denied: true }; rerender(); });
+    F.fs.getDoc(F.fs.doc(F.db, 'courserecs', key)).then(function (d) { state.crecs[key] = d.exists() ? d.data() : {}; rerender(); })
+      .catch(function () { state.crecs[key] = { denied: true }; rerender(); });
+  }
+  function loadBatches() {
+    var F = fb(); if (!F) return;
+    F.fs.getDocs(F.fs.collection(F.db, 'batches')).then(function (qs) {
+      qs.docs.forEach(function (d) { state.batches[d.id] = d.data(); }); rerender();
+    }).catch(function () {});
   }
   function loadDaily() {
     var F = fb(); if (!F || state.daily !== undefined) return;
@@ -124,11 +169,19 @@
   }
   function loadVideos() {
     var cached = store('cc_yt');
-    if (cached) { try { var c = JSON.parse(cached); if (Date.now() - c.at < 3 * 3600 * 1000 && c.list.length) { D.videos = c.list; return; } } catch (e) {} }
+    var ysc = store('cc_ytstats'); try { ysc = ysc && JSON.parse(ysc); } catch (e) { ysc = null; }
+    if (cached && ysc && Date.now() - ysc.at < 3 * 3600 * 1000) state.yt = ysc;
+    if (cached && state.yt.at) { try { var c = JSON.parse(cached); if (Date.now() - c.at < 3 * 3600 * 1000 && c.list.length) { D.videos = c.list; return; } } catch (e) {} }
     if (!window.fetch) return;
     var key = (window.FB && window.FB.apiKey) || D.ytKey;
     var ch = D.youtube.split('/channel/')[1];
     if (!key || !ch) return;
+    var ys = store('cc_ytstats'); try { ys = ys && JSON.parse(ys); } catch (e) { ys = null; }
+    if (ys && Date.now() - ys.at < 3 * 3600 * 1000) state.yt = ys;
+    else fetch('https://www.googleapis.com/youtube/v3/channels?part=statistics&id=' + ch + '&key=' + key)
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+      .then(function (j) { var st = j.items && j.items[0] && j.items[0].statistics; if (st) { state.yt = { subs: st.subscriberCount, videos: st.videoCount, at: Date.now() }; store('cc_ytstats', JSON.stringify(state.yt)); if (cur() === 'home') rerender(); } })
+      .catch(function () {});
     fetch('https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=50&playlistId=UU' + ch.slice(2) + '&key=' + key)
       .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
       .then(function (j) {
@@ -151,62 +204,122 @@
       ? '<a class="iconbtn" href="#/me" aria-label="حسابي" style="background:#084523;color:#F2B21B;font-weight:800">' + esc((state.profile && state.profile.name || state.user.displayName || 'م').charAt(0)) + '</a>'
       : '<a class="btn line" href="#/login" style="width:auto;height:44px;padding:0 14px;font-size:13px">دخول</a>';
     var fresh = (D.videos || []).filter(function (v) { return v.at && Date.now() - Date.parse(v.at) < 7 * 864e5; }).length;
+    var stats = [
+      [String((D.courses || []).filter(function (c) { return c.visible !== false; }).length), 'كورسات'],
+      [state.yt.videos ? kfmt(state.yt.videos) : String((D.videos || []).length), 'فيديو'],
+      [state.yt.subs ? kfmt(state.yt.subs) : '—', 'مشترك يوتيوب'],
+      [String(visibleItems('library').length), 'ملف في المكتبة'],
+      [state.certCount === null ? '—' : String(state.certCount), 'شهادة صادرة']
+    ];
     return '' +
       '<header class="row" style="gap:10px"><img src="logo-full.png" alt="Capital Center HSE" style="height:46px"><div class="grow"></div>' +
       '<a class="iconbtn" href="#/notifs" aria-label="الإشعارات">' + ic('bell', '#084523') + (n ? '<span class="dot"></span>' : '') + '</a>' + acct + '</header>' +
       '<section class="hero"><div class="en">CAPITAL CENTER OF HSE</div><div class="sub">Training &amp; Consulting Company</div>' +
       '<p>مركز تدريب في السلامة والصحة المهنية منذ 2018 — كورسات، تقييمات، ملفات تعليمية واستشارات.</p>' +
       '<div class="row" style="gap:8px"><button class="btn gold" data-act="wa">اسأل على واتساب</button><button class="btn ghost" data-act="platform">ابدأ التقييم</button></div></section>' +
-      '<a class="card row" href="#/daily" style="background:#FFF7E0;border:1.5px solid #E3B341">' + ic('q', '#7A5600', 30) + '<div class="grow"><b style="font-size:15px;color:#7A5600">سؤال اليوم</b><div class="mut">جاوب واكسب نقط وادخل ترتيب الشهر</div></div>' + ic('back', '#7A5600', 18).replace('M9 6l6 6-6 6', 'M15 6l-6 6 6 6') + '</a>' +
-      '<div class="grid4">' + D.stats.map(function (s) { return '<div class="stat"><b>' + esc(s.n) + '</b><span>' + esc(s.l) + '</span></div>'; }).join('') + '</div>' +
+      '<a class="card row" href="#/daily" style="background:#FFF7E0;border:1.5px solid #E3B341">' + ic('q', '#7A5600', 30) + '<div class="grow"><b style="font-size:15px;color:#7A5600">سؤال اليوم</b><div class="mut">جاوب واكسب نقط وادخل ترتيب الشهر</div></div></a>' +
+      '<div class="grid3" style="gap:8px">' + stats.map(function (s) { return '<div class="stat"><b>' + esc(s[0]) + '</b><span>' + esc(s[1]) + '</span></div>'; }).join('') + '</div>' +
       '<h2>وصول سريع</h2><div class="grid2">' +
-      '<a class="tile" href="#/courses">' + ic('book', '#084523', 26) + '<b>الكورسات</b><span>دورات معتمدة NASP</span></a>' +
+      '<a class="tile" href="#/courses">' + ic('book', '#084523', 26) + '<b>الكورسات</b><span>اشترك في الدفعة الجاية</span></a>' +
       '<button class="tile" style="border:0;text-align:right" data-act="platform">' + ic('check', '#084523', 26) + '<b>منصة التقييم</b><span>اختبر مستواك واعرف درجتك</span></button>' +
       '<a class="tile" href="#/videos">' + ic('play', '#084523', 26) + '<b>خمسينة HSE</b><span>' + (fresh ? fresh + ' فيديو جديد' : 'فيديوهات الـ5 دقايق') + '</span></a>' +
       '<a class="tile" href="#/tools">' + ic('calc', '#084523', 26) + '<b>أدوات السلامة</b><span>مصفوفة 5×5 وحاسبة الرفع</span></a>' +
-      '<a class="tile" href="#/library">' + ic('file', '#084523', 26) + '<b>المكتبة</b><span>ملفات وأسئلة مقابلات</span></a>' +
+      '<a class="tile" href="#/library">' + ic('file', '#084523', 26) + '<b>المكتبة</b><span>ملفات مجانية ومدفوعة</span></a>' +
       '<a class="tile" href="#/services">' + ic('star', '#084523', 26) + '<b>الخدمات المميزة</b><span>اختبارات، شهادات، استشارات</span></a>' +
       '</div>' +
       '<a class="btn line" href="#/about">عن المركز والتواصل</a>';
   };
 
+  function planText(c) {
+    var p = (c.inst && c.inst.plan) || [];
+    return p.map(function (x, i) { return 'القسط ' + (i + 1) + ': ' + money(x.amount) + (i === 0 ? ' عند الحجز' : ' بعد ' + num(x.days) + ' يوم'); }).join(' · ');
+  }
+  function enrolledIn(c) { return enrollKeys().filter(function (k) { return k.split('__')[0] === c.id; })[0]; }
+
   S.courses = function () {
+    var list = (D.courses || []).filter(function (c) { return c.visible !== false; });
     return '<h1>الكورسات</h1>' +
-      D.courses.map(function (c, i) {
-        return '<a class="card row" href="#/course/' + esc(c.id) + '"><div class="num">' + (i + 1) + '</div><div class="grow"><div class="ltr" style="font-weight:700;font-size:15px">' + esc(c.en) + '</div><div class="mut" style="font-size:11px">' + esc(c.ar) + '</div></div><span class="badge' + (c.badge === 'NASP' ? '' : ' cap') + '">' + esc(c.badge) + '</span></a>';
+      list.map(function (c, i) {
+        var mine = enrolledIn(c);
+        var open = (c.batches || []).filter(function (b) { return seatsLeft(c, b) > 0; }).length;
+        var t = mine ? chip('مشترك', 'own') : (num(c.price) ? chip(money(c.price), 'price') : chip('السعر قريباً', 'off'));
+        return '<a class="card row" href="#/course/' + esc(c.id) + '"><div class="num">' + (i + 1) + '</div><div class="grow"><div class="ltr" style="font-weight:700;font-size:15px">' + esc(c.en) + '</div><div class="mut" style="font-size:11px">' + esc(c.ar) + (open ? ' · ' + open + ' دفعة متاحة' : '') + (c.inst && c.inst.on ? ' · متاح بالتقسيط' : '') + '</div></div>' + t + '</a>';
       }).join('') +
-      '<p class="mut">NASP: جهة اعتماد أمريكية للسلامة والصحة المهنية. اضغط على أي كورس للتفاصيل والحجز.</p>' +
+      '<p class="mut">NASP: جهة اعتماد أمريكية للسلامة والصحة المهنية.</p>' +
       '<h2>المدربين</h2>' +
-      D.trainers.map(function (t) {
+      (D.trainers || []).map(function (t) {
         return '<div class="card row"><div class="avatar">' + esc(t.name.charAt(0)) + '</div><div class="grow"><div style="font-weight:700;font-size:14px">' + esc(t.name) + '</div><div class="mut" style="font-size:11px">' + esc(t.bio) + '</div></div></div>';
-      }).join('') +
-      '<button class="btn gold" data-act="wa">احجز مكانك على واتساب</button>';
+      }).join('');
   };
 
   S.course = function (id) {
-    var c = D.courses.filter(function (x) { return x.id === id; })[0] || D.courses[0];
-    var info = [];
-    if (c.duration) info.push('المدة: ' + c.duration);
-    info.push('حضوري / أونلاين');
-    var facts = '';
-    if (c.trainer || c.nextBatch) {
-      facts = '<div class="grid2">' +
-        (c.trainer ? '<div class="card"><div class="mut">المدرب</div><b>' + esc(c.trainer) + '</b></div>' : '') +
-        (c.nextBatch ? '<div class="card"><div class="mut">الدفعة الجاية</div><b>' + esc(c.nextBatch) + '</b></div>' : '') + '</div>';
+    var c = courseById(id) || (D.courses || [])[0];
+    if (!c) return header('الكورس') + '<p class="mut">الكورس مش موجود.</p>';
+    var mine = enrolledIn(c);
+    var batches = c.batches || [];
+    if (!state.selBatch || !batchOf(c, state.selBatch) || seatsLeft(c, batchOf(c, state.selBatch)) <= 0) {
+      var first = batches.filter(function (b) { return seatsLeft(c, b) > 0; })[0];
+      state.selBatch = first ? first.id : null;
     }
-    var p = state.profile || {};
+    var canInst = c.inst && c.inst.on && (c.inst.plan || []).length > 1;
+    if (!canInst) state.selPlan = 'full';
+    var body = '';
+    if (mine) body = '<div class="okbox"><b>إنت مشترك في الكورس ده ✓</b></div><a class="btn green" href="#/mycourse/' + esc(mine) + '">افتح الكورس</a>';
+    else if (!num(c.price)) body = '<div class="card mut">السعر لسه بيتحدد. تقدر تسأل على واتساب.</div>';
+    else if (!batches.length) body = '<div class="card mut">مفيش دفعات مفتوحة دلوقتي. اسأل على واتساب عن الدفعة الجاية.</div>';
+    else {
+      body = '<b style="font-size:14px;color:#084523">اختار الدفعة</b>' + batches.map(function (b) {
+        var left = seatsLeft(c, b), full = left <= 0, on = state.selBatch === b.id;
+        var seat = full ? chip('اكتملت', 'off') : (b.limit ? chip(left + ' أماكن', 'free') : '');
+        return '<button class="card row" style="width:100%;text-align:right;border:2px solid ' + (on ? '#084523' : 'transparent') + ';' + (full ? 'opacity:.6' : '') + '" data-act="selbatch" data-v="' + esc(b.id) + '"' + (full ? ' disabled' : '') + '><span class="grow"><b style="display:block;font-size:14px">' + esc(b.label) + '</b><span class="mut">' + esc([b.mode, b.start ? 'تبدأ ' + b.start : ''].filter(Boolean).join(' · ')) + '</span></span>' + seat + '</button>';
+      }).join('');
+      if (canInst) {
+        body += '<b style="font-size:14px;color:#084523">طريقة الدفع</b><div class="seg"><button data-act="selplan" data-v="full" class="' + (state.selPlan !== 'inst' ? 'on' : '') + '">كامل ' + money(c.price) + '</button><button data-act="selplan" data-v="inst" class="' + (state.selPlan === 'inst' ? 'on' : '') + '">تقسيط</button></div>' +
+          (state.selPlan === 'inst' ? '<div class="card mut" style="font-size:12px;line-height:1.8">' + esc(planText(c)) + '</div>' : '');
+      }
+      var inc = inCart('course', c.id + '__' + state.selBatch);
+      body += state.selBatch ? '<button class="btn gold" data-act="addcourse" data-v="' + esc(c.id) + '">' + (inc ? '✓ في السلة — افتح السلة' : 'اشترك في الدفعة') + '</button>' : '<div class="card mut">كل الدفعات اكتملت.</div>';
+    }
     return header('تفاصيل الكورس') +
       '<section class="hero"><div class="row" style="justify-content:space-between"><div class="en" style="font-size:22px">' + esc(c.en) + '</div><span class="badge" style="background:#F2B21B;color:#084523">' + esc(c.badge) + '</span></div>' +
       '<div style="font-size:13px;color:#DDE7E0">' + esc(c.ar) + '</div>' +
-      '<div class="row" style="gap:6px;font-size:12px;font-weight:700;margin-top:4px">' + info.map(function (s) { return '<span style="background:#1F5A3A;padding:4px 10px;border-radius:10px">' + esc(s) + '</span>'; }).join('') + '</div></section>' +
+      (num(c.price) ? '<div style="font-size:24px;font-weight:800;color:#F2B21B">' + money(c.price) + '</div>' : '') + '</section>' +
+      '<div class="card"><div style="font-weight:800;font-size:14px;color:#084523;margin-bottom:4px">الاشتراك بيشمل</div><div style="font-size:13px;line-height:1.9">✓ كل محاضرات الدفعة<br>✓ ملفات الكورس<br>✓ تسجيلات المحاضرات<br>✓ الشهادة بـ QR بعد النجاح</div></div>' +
       (c.topics && c.topics.length ? '<div class="card"><div style="font-weight:800;font-size:14px;color:#084523;margin-bottom:4px">هتتعلم إيه</div><ul class="topics">' + c.topics.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>' : '') +
-      facts +
-      '<div class="card" style="display:flex;flex-direction:column;gap:10px"><div style="font-weight:800;font-size:14px;color:#084523">احجز مكانك</div>' +
-      '<label class="f">الاسم<input class="f" id="bk_name" value="' + esc(p.name || store('cc_name')) + '" placeholder="اسمك بالكامل"></label>' +
-      '<label class="f">رقم الموبايل<input class="f" id="bk_phone" dir="ltr" inputmode="tel" value="' + esc(p.phone || '') + '" placeholder="01xxxxxxxxx" style="text-align:right"></label>' +
-      '<div class="seg">' + ['حضوري', 'أونلاين'].map(function (m) { return '<button data-act="mode" data-v="' + m + '" class="' + (state.mode === m ? 'on' : '') + '">' + m + '</button>'; }).join('') + '</div></div>' +
-      '<button class="btn gold" data-act="book" data-v="' + esc(c.en) + '">ابعت الحجز على واتساب</button>' +
-      '<p class="mut" style="text-align:center">الرسالة بتتكتب لوحدها بالاسم والكورس والنظام.</p>';
+      (c.trainer ? '<div class="card"><div class="mut">المدرب</div><b>' + esc(c.trainer) + '</b></div>' : '') +
+      body + '<button class="btn line" data-act="wa">اسأل على واتساب</button>';
+  };
+
+  S.mycourse = function (key) {
+    if (!state.user) return header('كورساتي') + needLogin();
+    var e = state.profile && state.profile.courses && state.profile.courses[key];
+    var c = courseById((key || '').split('__')[0]);
+    if (!e || !c) return header('كورساتي') + (state.profile ? '<div class="card mut">مش لاقي الاشتراك ده.</div>' : spinner());
+    var b = batchOf(c, key.split('__')[1]) || {};
+    loadCourseDocs(key);
+    var f = state.cfiles[key], r = state.crecs[key];
+    var instBox = '';
+    if (e.plan === 'inst' && num(e.paid) < num(e.of)) {
+      var next = ((c.inst && c.inst.plan) || [])[num(e.paid)] || {};
+      var late = e.nextDue && (e.nextDue.toMillis ? e.nextDue.toMillis() : 0) < Date.now();
+      var waiting = pendingKey('course', key);
+      instBox = '<div class="card" style="background:' + (late ? '#FBE6E3' : '#FFF7E0') + ';border:1.5px solid ' + (late ? '#B3261E' : '#E3B341') + ';display:flex;flex-direction:column;gap:6px">' +
+        '<b style="color:' + (late ? '#B3261E' : '#7A5600') + '">القسط ' + (num(e.paid) + 1) + ' من ' + e.of + ': ' + money(next.amount) + '</b>' +
+        (e.nextDue ? '<span style="font-size:13px">' + (late ? 'كان مستحق ' : 'مستحق قبل ') + fmtDate(e.nextDue) + '</span>' : '') +
+        (waiting ? chip('قيد المراجعة', 'wait') : '<button class="btn gold" data-act="payinst" data-v="' + esc(key) + '">ادفع القسط</button>') + '</div>';
+    }
+    var filesHtml;
+    if (f === null || f === undefined) filesHtml = spinner();
+    else if (f.denied) filesHtml = '<div class="card mut">الملفات واللينكات مقفولة مؤقتاً لحد ما القسط يتدفع.</div>';
+    else filesHtml = (f.zoom ? '<button class="btn green" data-act="ext" data-v="' + esc(f.zoom) + '">ادخل المحاضرة الأونلاين</button>' : '') +
+      ((f.files || []).length ? (f.files || []).map(function (x) { return '<button class="card row" style="border:0;width:100%;text-align:right" data-act="ext" data-v="' + esc(x.url) + '"><span class="pdf">ملف</span><b class="grow" style="font-size:14px">' + esc(x.t) + '</b>' + ic('dl', '#084523', 18) + '</button>'; }).join('') : '<div class="card mut">لسه مفيش ملفات.</div>');
+    var recHtml;
+    if (r === null || r === undefined) recHtml = spinner();
+    else if (r.denied) recHtml = '<div class="card mut">' + (f && f.denied ? 'التسجيلات مقفولة مؤقتاً لحد ما القسط يتدفع.' : 'التسجيلات اتقفلت بعد نهاية الكورس.') + '</div>';
+    else recHtml = (r.items || []).length ? (r.items || []).map(function (x, i) { return '<button class="card row" style="border:0;width:100%;text-align:right" data-act="ext" data-v="' + esc(x.url) + '">' + ic('play', '#084523', 22) + '<b class="grow" style="font-size:14px">' + esc(x.t || 'المحاضرة ' + (i + 1)) + '</b></button>'; }).join('') : '<div class="card mut">التسجيلات بتظهر هنا أول ما تترفع.</div>';
+    return header('كورساتي') +
+      '<section class="card" style="border-top:5px solid #084523;display:flex;flex-direction:column;gap:4px"><div class="row" style="justify-content:space-between"><b class="ltr" style="font-size:17px">' + esc(c.en) + '</b>' + chip('مشترك', 'own') + '</div><span class="mut">' + esc([b.label, b.mode].filter(Boolean).join(' · ')) + '</span></section>' +
+      instBox + '<h2>المحاضرات والملفات</h2>' + filesHtml + '<h2>التسجيلات</h2>' + recHtml;
   };
 
   S.videos = function () {
@@ -296,82 +409,75 @@
       '<p class="mut" style="font-size:11px">الشد = الوزن ÷ (عدد الأرجل × جتا نص الزاوية). الحبل بـ4 أرجل بيتحسب على 3 بس، احتياطاً. الحاسبة للتدريب، وخطة الرفع الفعلية يعتمدها شخص مختص.</p>';
   };
 
-  S.library = function () {
-    var body;
-    if (state.libTab === 'files') {
-      var has = owns('library');
-      if (has) loadPaid('library');
-      var paid = has && state.paid.library;
-      if (has && paid === null) body = spinner();
-      else if (has && paid && paid.items && paid.items.length) {
-        body = paid.items.map(function (f) {
-          return '<div class="card row" style="padding:10px 12px;gap:10px"><span class="pdf">PDF</span><span class="grow"><b style="display:block;font-size:14px">' + esc(f.t) + '</b><span class="mut" style="font-size:11px">' + esc(f.c || '') + '</span></span>' +
-            (f.url ? '<button class="iconbtn" style="background:#E7EFE9" data-act="ext" data-v="' + esc(f.url) + '" aria-label="فتح الملف">' + ic('dl', '#084523', 18) + '</button>' : '<span class="soon">قريباً</span>') + '</div>';
-        }).join('');
-      } else {
-        body = (has ? '' : '<a class="card row" href="#/pay/library" style="background:#084523;color:#fff">' + ic('lock', '#F2B21B', 26) + '<div class="grow"><b>الملفات متاحة للمشتركين</b><div style="font-size:12px;color:#CFDCD4">اشترك في باقة المكتبة عشان تنزّل كل الملفات</div></div></a>') +
-          D.files.map(function (f) {
-            return '<div class="card row" style="padding:10px 12px;gap:10px"><span class="pdf">PDF</span><span class="grow"><b style="display:block;font-size:14px">' + esc(f.t) + '</b><span class="mut" style="font-size:11px">' + esc(f.c) + '</span></span>' + (has ? '<span class="soon">قريباً</span>' : ic('lock', '#5A645D', 18)) + '</div>';
-          }).join('');
-      }
-    } else {
-      body = D.questions.map(function (q) {
-        return '<button class="card" style="border:0;text-align:right;width:100%" data-act="yt" data-v="' + esc(q.video) + '"><b style="display:block;font-size:14px;line-height:1.6">' + esc(q.t) + '</b><span style="font-size:11px;color:#0E6B3A;font-weight:700">' + esc(q.c) + ' · شوف الإجابة في الفيديو</span></button>';
-      }).join('');
+  function catalogList(svc) {
+    var c = cat(svc); if (!c) return '<div class="card mut">القسم ده مش موجود.</div>';
+    var items = visibleItems(svc);
+    var f = state.cfilter;
+    var shown = items.filter(function (x) { return f === 'all' || (f === 'free' ? !num(x.price) : num(x.price) > 0); });
+    var paidSum = items.reduce(function (s, x) { return s + num(x.price); }, 0);
+    var bundle = '';
+    if (c.bundle && c.bundle.on && num(c.bundle.price) && paidSum) {
+      bundle = owns(svc + ':*') ? '<div class="okbox"><b>إنت مشترك في الباقة الكاملة ✓</b></div>' :
+        '<div class="hero" style="flex-direction:row;align-items:center;gap:10px;padding:12px 14px"><div class="grow"><b style="font-size:14px">الباقة كاملة: كل العناصر المدفوعة</b><div style="font-size:12px;color:#CFDCD4">' + (paidSum > num(c.bundle.price) ? '<s>' + money(paidSum) + '</s> بـ ' : '') + '<b style="color:#F2B21B;font-size:15px">' + money(c.bundle.price) + '</b></div></div>' +
+        (pendingKey(svc, '*') ? chip('قيد المراجعة', 'wait') : '<button class="btn gold" style="width:auto;height:40px;padding:0 14px;font-size:13px" data-act="bundle" data-v="' + svc + '">' + (inCart(svc, '*') ? '✓ في السلة' : 'أضف للسلة') + '</button>') + '</div>';
     }
+    return bundle +
+      '<div class="seg">' + [['all', 'الكل'], ['free', 'مجاني'], ['paid', 'مدفوع']].map(function (x) { return '<button data-act="cfilter" data-v="' + x[0] + '" class="' + (f === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      (shown.length ? shown.map(function (x) {
+        var sel = inCart(svc, x.id);
+        return '<button class="card row" style="width:100%;text-align:right;gap:10px;padding:10px 12px;border:2px solid ' + (sel ? '#084523' : 'transparent') + '" data-act="item" data-s="' + svc + '" data-v="' + esc(x.id) + '">' +
+          (svc === 'library' ? '<span class="pdf">PDF</span>' : '') + '<span class="grow"><b style="display:block;font-size:14px">' + esc(x.t) + '</b><span class="mut" style="font-size:11px">' + esc(x.c || '') + '</span></span>' + itemChip(svc, x) + '</button>';
+      }).join('') : '<div class="card mut">مفيش حاجة هنا لسه.</div>');
+  }
+
+  S.library = function () {
+    var body = state.libTab === 'files' ? catalogList('library') : (D.questions || []).map(function (q) {
+      return '<button class="card" style="border:0;text-align:right;width:100%" data-act="yt" data-v="' + esc(q.video) + '"><b style="display:block;font-size:14px;line-height:1.6">' + esc(q.t) + '</b><span style="font-size:11px;color:#0E6B3A;font-weight:700">' + esc(q.c) + ' · شوف الإجابة في الفيديو</span></button>';
+    }).join('');
     return header('المكتبة') +
       '<div class="seg"><button data-act="lib" data-v="files" class="' + (state.libTab === 'files' ? 'on' : '') + '">ملفات تعليمية</button><button data-act="lib" data-v="q" class="' + (state.libTab === 'q' ? 'on' : '') + '">أسئلة المقابلات</button></div>' + body;
   };
 
+  S.svc = function (svc) {
+    var c = cat(svc);
+    return header(c ? c.title : 'الخدمة') + (c && c.desc ? '<p class="mut">' + esc(c.desc) + '</p>' : '') + catalogList(svc);
+  };
+
   S.services = function () {
+    var svcs = ['exams', 'consult', 'cert', 'library'].filter(function (s) { return cat(s); });
     return header('الخدمات المميزة') +
-      '<p class="mut">خدمات مدفوعة بتتفعّل لحسابك بعد تأكيد التحويل.</p>' +
-      (D.services || []).filter(function (s) { return s.enabled !== false; }).map(function (s) {
-        var st = owns(s.id) ? '<span class="badge cap">مفعّلة</span>' : (pending(s.id) ? '<span class="badge">قيد المراجعة</span>' : '<b style="color:#084523;font-size:13px">' + price(s) + '</b>');
-        return '<a class="card" href="#/pay/' + esc(s.id) + '" style="display:flex;flex-direction:column;gap:4px"><div class="row" style="justify-content:space-between"><b style="font-size:15px">' + esc(s.title) + '</b>' + st + '</div><span class="mut">' + esc(s.desc) + '</span></a>';
+      '<a class="card row" href="#/courses"><span class="grow"><b style="font-size:15px">الكورسات</b><span class="mut" style="display:block">اشتراك في الدفعات، كامل أو بالتقسيط</span></span>' + ic('book', '#084523', 24) + '</a>' +
+      svcs.map(function (s) {
+        var c = cat(s), items = visibleItems(s), free = items.filter(function (x) { return !num(x.price); }).length;
+        return '<a class="card row" href="#/' + (s === 'library' ? 'library' : 'svc/' + s) + '"><span class="grow"><b style="font-size:15px">' + esc(c.title) + '</b><span class="mut" style="display:block">' + esc(c.desc || '') + ' · ' + items.length + ' عنصر' + (free ? '، منهم ' + free + ' مجاني' : '') + '</span></span>' + ic('star', '#084523', 22) + '</a>';
       }).join('');
   };
-  function pending(id) { return (state.payments || []).some(function (p) { return p.service === id && p.status === 'pending'; }); }
 
-  S.pay = function (id) {
-    var s = service(id);
-    if (!s) return header('الخدمة') + '<p class="mut">الخدمة دي مش موجودة.</p>';
-    var top = '<section class="hero" style="gap:6px"><div class="row" style="gap:8px">' + ic('star', '#F2B21B', 20) + '<span style="font-size:12px;color:#F2B21B;font-weight:700">خدمة مميزة</span></div>' +
-      '<div style="font-size:18px;font-weight:800">' + esc(s.title) + '</div><div style="font-size:12px;color:#CFDCD4;line-height:1.6">' + esc(s.desc) + '</div>' +
-      '<div style="font-size:24px;font-weight:800;color:#F2B21B">' + price(s) + '</div></section>';
-    if (!state.user) return header('اشترك في الخدمة') + top + needLogin('سجّل دخول عشان تشترك');
-    if (state.payments === null || !state.profile) return header('اشترك في الخدمة') + top + spinner();
-    if (owns(id)) {
-      loadPaid(id);
-      var p = state.paid[id];
-      var body = p === null || p === undefined ? spinner() :
-        ((p.note ? '<div class="card" style="font-size:14px;line-height:1.8;white-space:pre-line">' + esc(p.note) + '</div>' : '') +
-          (p.items || []).map(function (f) { return '<button class="card row" style="border:0;width:100%;text-align:right" data-act="ext" data-v="' + esc(f.url) + '">' + ic('file', '#084523', 22) + '<b class="grow" style="font-size:14px">' + esc(f.t) + '</b>' + ic('dl', '#084523', 18) + '</button>'; }).join('') +
-          (!p.note && !(p.items || []).length ? '<div class="card mut">الخدمة مفعّلة لحسابك. المركز هيتواصل معاك بالتفاصيل.</div>' : ''));
-      if (id === 'library') body = '<a class="btn green" href="#/library">افتح المكتبة</a>';
-      if (id === 'cert') body = '<div class="card mut" style="font-size:13px">الخدمة مفعّلة. المركز هيصدر شهادتك وهتظهر في "حسابي".</div><a class="btn green" href="#/me">شهاداتي</a>';
-      return header('اشترك في الخدمة') + top + '<div class="okbox"><b>الخدمة مفعّلة لحسابك ✓</b></div>' + body;
-    }
-    if (pending(id)) {
-      return header('اشترك في الخدمة') + top + '<div class="card" style="background:#FFF7E0;border:1.5px solid #E3B341"><b style="color:#7A5600;font-size:15px">طلبك قيد المراجعة</b><p style="font-size:13px;line-height:1.7;margin-top:6px">وصلتنا صورة التحويل. أول ما المركز يأكد الدفع، الخدمة هتتفتح لك هنا.</p></div>';
-    }
-    if (!s.price) return header('اشترك في الخدمة') + top + '<div class="card mut">السعر لسه بيتحدد. تقدر تسأل على واتساب.</div><button class="btn gold" data-act="wa">اسأل على واتساب</button>';
-    var P = D.payment || {};
-    var methods = [];
+  S.cart = function () {
+    var total = state.cart.reduce(function (s, x) { return s + num(x.price); }, 0);
+    var top = header('السلة والدفع');
+    if (!state.cart.length) return top + '<div class="card mut" style="text-align:center;padding:24px">السلة فاضية.</div><a class="btn line" href="#/services">شوف الخدمات</a>';
+    var list = '<div class="card" style="padding:6px 14px">' + state.cart.map(function (x, i) {
+      return '<div class="row" style="gap:8px;padding:10px 0;border-bottom:1px solid #EEE8DC"><span class="grow" style="font-size:14px">' + esc(x.t) + '</span><b>' + money(x.price) + '</b><button class="iconbtn" style="width:36px;height:36px;background:#FBE6E3;color:#B3261E;font-weight:800" data-act="rmcart" data-v="' + i + '" aria-label="شيل من السلة">×</button></div>';
+    }).join('') + '<div class="row" style="justify-content:space-between;padding:10px 0;font-size:16px"><b style="color:#084523">الإجمالي</b><b style="color:#084523">' + money(total) + '</b></div></div>';
+    if (!state.user) return top + list + needLogin('سجّل دخول عشان تكمّل الدفع');
+    if (!state.profile) return top + list + spinner();
+    var P = D.payment || {}, methods = [];
     if (P.instapay) methods.push(['إنستاباي', P.instapay]);
     if (P.vodafone) methods.push(['فودافون كاش', P.vodafone]);
-    return header('اشترك في الخدمة') + top +
-      '<div class="card" style="display:flex;flex-direction:column;gap:8px"><b style="font-size:14px;color:#084523">1. حوّل المبلغ على واحد منهم</b>' +
+    if (methods.length && !methods.some(function (m) { return m[0] === state.method; })) state.method = methods[0][0];
+    return top + list +
+      '<div class="card" style="display:flex;flex-direction:column;gap:8px"><b style="font-size:14px;color:#084523">1. حوّل ' + money(total) + ' على واحد منهم</b>' +
       (methods.length ? methods.map(function (m) {
         return '<div class="row" style="gap:8px;background:#F4EFE4;border-radius:12px;padding:8px 10px"><span class="grow" style="font-size:13px"><b>' + m[0] + ':</b> <bdi dir="ltr">' + esc(m[1]) + '</bdi></span><button class="pick" style="height:38px;padding:0 12px;font-size:12px" data-act="copy" data-v="' + esc(m[1]) + '">نسخ</button></div>';
-      }).join('') : '<p class="mut">بيانات التحويل لسه ما اتضافتش. اسأل على واتساب.</p>') +
-      '<div class="seg">' + methods.map(function (m) { return '<button data-act="method" data-v="' + m[0] + '" class="' + (state.method === m[0] ? 'on' : '') + '">حوّلت بـ ' + m[0] + '</button>'; }).join('') + '</div></div>' +
+      }).join('') + '<div class="seg">' + methods.map(function (m) { return '<button data-act="method" data-v="' + m[0] + '" class="' + (state.method === m[0] ? 'on' : '') + '">حوّلت بـ ' + m[0] + '</button>'; }).join('') + '</div>'
+        : '<p class="mut">بيانات التحويل لسه ما اتضافتش. اسأل على واتساب.</p>') + '</div>' +
       '<div class="card" style="display:flex;flex-direction:column;gap:8px"><b style="font-size:14px;color:#084523">2. ارفع صورة التحويل</b>' +
       '<label style="border:2px dashed #B9B09B;background:#FBF8F1;border-radius:12px;min-height:92px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#5A645D;cursor:pointer;overflow:hidden">' +
-      (state.receipt ? '<img src="' + state.receipt + '" alt="صورة التحويل" style="max-height:160px;max-width:100%">' : ic('dl', '#5A645D', 26).replace('M12 4v11M7 10l5 5 5-5', 'M12 16V4M7 9l5-5 5 5') + '<span style="font-size:13px;font-weight:700">اختار صورة من الموبايل</span>') +
+      (state.receipt ? '<img src="' + state.receipt + '" alt="صورة التحويل" style="max-height:160px;max-width:100%">' : '<span style="font-size:13px;font-weight:700">اختار صورة من الموبايل</span>') +
       '<input type="file" accept="image/*" id="receipt" style="display:none"></label>' +
       '<label class="f">رقم العملية أو آخر 4 أرقام من الموبايل المحوِّل<input class="f" id="pay_ref" dir="ltr"></label></div>' +
-      '<button class="btn gold" data-act="submitpay" data-v="' + esc(id) + '"' + (state.busy ? ' disabled' : '') + '>' + (state.busy ? 'بيبعت…' : 'ابعت للمراجعة') + '</button>' +
+      '<button class="btn gold" data-act="submitcart"' + (state.busy || !methods.length ? ' disabled' : '') + '>' + (state.busy ? 'بيبعت…' : 'ابعت للمراجعة') + '</button>' +
       '<p class="mut" style="text-align:center">' + esc(P.note || '') + '</p>';
   };
 
@@ -407,23 +513,34 @@
   };
 
   S.me = function () {
-    if (!state.user) return '<h1>حسابي</h1>' + needLogin('سجّل دخول عشان تشوف نقطك وشهاداتك');
+    if (!state.user) return '<h1>حسابي</h1>' + needLogin('سجّل دخول عشان تشوف كورساتك ونقطك وشهاداتك');
     var p = state.profile || {}, sc = state.score || {};
-    var mine = (D.services || []).filter(function (s) { return owns(s.id); });
+    var keys = enrollKeys();
+    var owned = Object.keys(p.purchases || {}).filter(function (k) { return p.purchases[k] && k.indexOf('course:') !== 0; });
     var pend = (state.payments || []).filter(function (x) { return x.status === 'pending'; });
     return '<div class="row" style="gap:10px"><div class="avatar" style="width:48px;height:48px;font-size:18px">' + esc((p.name || 'م').charAt(0)) + '</div><div class="grow"><b style="font-size:17px">' + esc(p.name || state.user.displayName || '') + '</b><div class="mut">' + esc([p.job, p.gov].filter(Boolean).join(' · ')) + '</div></div>' +
       '<a class="btn line" href="#/setup" style="width:auto;height:40px;padding:0 12px;font-size:12px">تعديل</a></div>' +
       '<div class="grid3" style="gap:8px;text-align:center"><a class="stat" href="#/daily"><b>' + (sc.points || 0) + '</b><span>نقطة</span></a><a class="stat" href="#/daily"><b>' + (state.rank ? '#' + state.rank : '—') + '</b><span>الترتيب</span></a><a class="stat" href="#/daily"><b>' + (sc.streak || 0) + '</b><span>أيام متتالية</span></a></div>' +
+      '<h2>كورساتي</h2>' +
+      (keys.length ? keys.map(function (k) {
+        var c = courseById(k.split('__')[0]) || { en: k }, b = batchOf(c, k.split('__')[1]) || {}, e = p.courses[k];
+        var due = e.plan === 'inst' && num(e.paid) < num(e.of);
+        return '<a class="card row" href="#/mycourse/' + esc(k) + '"><span class="grow"><b class="ltr" style="display:block;font-size:15px">' + esc(c.en) + '</b><span class="mut">' + esc(b.label || '') + '</span></span>' + (due ? chip('قسط ' + (num(e.paid) + 1) + ' من ' + e.of, 'wait') : chip('مشترك', 'own')) + '</a>';
+      }).join('') : '<a class="card mut" href="#/courses">لسه مش مشترك في كورس. شوف الكورسات ←</a>') +
       '<h2>شهاداتي</h2>' +
       (state.certs === null ? spinner() : (state.certs.length ? state.certs.map(function (c) {
-        return '<div class="card row" style="gap:12px"><div id="qr_' + esc(c.id) + '" class="qrbox" data-id="' + esc(c.id) + '" style="width:72px;height:72px;flex:none"></div><div class="grow" style="display:flex;flex-direction:column;gap:4px"><b class="ltr" style="font-size:15px">' + esc(c.course) + '</b><span class="mut" style="font-size:11px">رقم ' + esc(c.id) + ' · ' + esc(c.date || '') + '</span>' +
+        return '<div class="card row" style="gap:12px"><div class="qrbox" data-id="' + esc(c.id) + '" style="width:72px;height:72px;flex:none"></div><div class="grow" style="display:flex;flex-direction:column;gap:4px"><b class="ltr" style="font-size:15px">' + esc(c.course) + '</b><span class="mut" style="font-size:11px">رقم ' + esc(c.id) + ' · ' + esc(c.date || '') + '</span>' +
           '<div class="row" style="gap:6px"><button class="pick" style="height:36px;padding:0 12px;font-size:12px;background:#084523;color:#fff" data-act="ext" data-v="' + esc(D.verifyBase + '?id=' + c.id) + '">عرض</button><button class="pick" style="height:36px;padding:0 12px;font-size:12px" data-act="ext" data-v="' + esc(D.verifyBase + '?id=' + c.id + '&print=1') + '">تحميل PDF</button></div></div></div>';
-      }).join('') : '<div class="card mut">لسه مفيش شهادات. الشهادات اللي المركز بيصدرها لك بتظهر هنا.</div>')) +
-      '<h2>خدماتي</h2>' +
-      (mine.length ? mine.map(function (s) { return '<a class="card row" href="#/pay/' + esc(s.id) + '"><span class="grow" style="font-weight:700">' + esc(s.title) + '</span><span class="badge cap">مفعّلة</span></a>'; }).join('') : '') +
-      pend.map(function (x) { return '<div class="card row"><span class="grow" style="font-weight:700">' + esc(x.serviceTitle || x.service) + '</span><span class="badge">قيد المراجعة</span></div>'; }).join('') +
-      (!mine.length && !pend.length ? '<a class="card mut" href="#/services">مفيش خدمات مفعّلة. شوف الخدمات المميزة ←</a>' : '') +
-      '<div class="grid2"><a class="btn line" style="height:46px;font-size:13px" href="#/notifs">الإشعارات</a><a class="btn line" style="height:46px;font-size:13px" href="#/services">الخدمات المميزة</a>' +
+      }).join('') : '<div class="card mut">الشهادات اللي المركز بيصدرها لك بتظهر هنا.</div>')) +
+      '<h2>مشترياتي</h2>' +
+      (owned.length ? '<div class="card" style="font-size:13px;line-height:1.9">' + owned.map(function (k) {
+        var s = k.split(':')[0], id = k.split(':')[1], c = cat(s) || { title: s };
+        var it = id === '*' ? { t: 'الباقة كاملة' } : (c.items || []).filter(function (x) { return x.id === id; })[0] || { t: id };
+        return '✓ <a href="#/' + (s === 'library' ? 'library' : 'svc/' + s) + '" style="text-decoration:underline">' + esc(c.title + ' — ' + it.t) + '</a>';
+      }).join('<br>') + '</div>' : '') +
+      pend.map(function (x) { return '<div class="card row"><span class="grow" style="font-weight:700">طلب بـ ' + money(x.total) + ' (' + (x.items || []).length + ' عناصر)</span>' + chip('قيد المراجعة', 'wait') + '</div>'; }).join('') +
+      (!owned.length && !pend.length ? '<a class="card mut" href="#/services">مفيش مشتريات لسه. شوف الخدمات المميزة ←</a>' : '') +
+      '<div class="grid2"><a class="btn line" style="height:46px;font-size:13px" href="#/notifs">الإشعارات</a><a class="btn line" style="height:46px;font-size:13px" href="#/cart">السلة</a>' +
       '<button class="btn line" style="height:46px;font-size:13px" data-act="platform">نتايجي في المنصة</button><button class="btn line" style="height:46px;font-size:13px" data-act="signout">تسجيل خروج</button></div>';
   };
 
@@ -485,23 +602,38 @@
     fr.readAsDataURL(file);
   }
 
-  function submitPay(id) {
-    var F = fb(), s = service(id);
-    if (!F || !state.user || !s) return;
-    var ref = (document.getElementById('pay_ref').value || '').trim();
+  function submitCart() {
+    var F = fb();
+    if (!F || !state.user || !state.cart.length) return;
     if (!state.receipt) { toast('ارفع صورة التحويل الأول'); return; }
+    var ref = (document.getElementById('pay_ref').value || '').trim();
+    var total = state.cart.reduce(function (s, x) { return s + num(x.price); }, 0);
     state.busy = true; rerender();
     var p = state.profile || {};
     F.fs.addDoc(F.fs.collection(F.db, 'payments'), {
       uid: state.user.uid, email: state.user.email, name: p.name || state.user.displayName || '', phone: p.phone || '',
-      service: id, serviceTitle: s.title, amount: s.price || '', method: state.method, ref: ref, receipt: state.receipt,
+      items: state.cart, total: total, method: state.method, ref: ref, receipt: state.receipt,
       status: 'pending', createdAt: F.fs.serverTimestamp()
     }).then(function (r) {
-      state.payments = (state.payments || []).concat([{ id: r.id, service: id, serviceTitle: s.title, status: 'pending' }]);
-      state.receipt = ''; state.busy = false; toast('طلبك اتبعت للمراجعة'); rerender();
+      state.payments = (state.payments || []).concat([{ id: r.id, items: state.cart, total: total, status: 'pending' }]);
+      state.cart = []; saveCart(); state.receipt = ''; state.busy = false; toast('طلبك اتبعت للمراجعة'); location.hash = '#/me';
     }).catch(function (e) { state.busy = false; fail(e); rerender(); });
   }
-
+  function itemTap(svc, id) {
+    var c = cat(svc), it = c && (c.items || []).filter(function (x) { return x.id === id; })[0];
+    if (!it) return;
+    if (!num(it.price)) { if (it.url) openExt(it.url); else toast('الملف ده هيتضاف قريباً'); return; }
+    if (ownsItem(svc, id)) {
+      loadPaidItem(svc, id, function (d) { if (d && d.url) openExt(d.url); else if (d && d.note) toast(d.note); else toast('المركز هيتواصل معاك بالتفاصيل'); });
+      return;
+    }
+    if (!state.user) { location.hash = '#/login'; return; }
+    if (pendingKey(svc, id)) { toast('الطلب ده قيد المراجعة'); return; }
+    if (inCart(svc, '*')) { toast('الباقة الكاملة في السلة وبتشمل ده'); return; }
+    if (inCart(svc, id)) state.cart = state.cart.filter(function (x) { return !(x.svc === svc && x.id === id); });
+    else state.cart.push({ svc: svc, id: id, t: (c.title + ' — ' + it.t), price: num(it.price) });
+    saveCart(); rerender();
+  }
   function saveProfile() {
     var F = fb(); if (!F || !state.user) return;
     var v = function (id) { var el = document.getElementById(id); return el ? (el.value || '').trim() : ''; };
@@ -559,6 +691,12 @@
     screen.innerHTML = fn(parts[1]);
     var main = TABS.some(function (t) { return t.r === name; });
     tabsEl.classList.toggle('hidden', !main || name === 'login');
+    var cb = document.getElementById('cartbar');
+    if (cb) {
+      var showBar = state.cart.length && ['library', 'svc', 'services', 'courses', 'course'].indexOf(name) >= 0;
+      cb.classList.toggle('hidden', !showBar);
+      if (showBar) cb.innerHTML = '<span>' + state.cart.length + ' في السلة · ' + money(state.cart.reduce(function (s2, x) { return s2 + num(x.price); }, 0)) + '</span><span>ادفع ←</span>';
+    }
     tabsEl.innerHTML = TABS.map(function (t) { return '<a href="#/' + t.r + '" class="' + (t.r === name ? 'on' : '') + '">' + ic(t.i) + t.l + '</a>'; }).join('');
     drawQR();
   }
@@ -600,7 +738,36 @@
     }
     else if (act === 'signout') { fb() && fb().signOut().then(function () { location.hash = '#/home'; }); }
     else if (act === 'saveprofile') saveProfile();
-    else if (act === 'submitpay') submitPay(v);
+    else if (act === 'item') itemTap(el.getAttribute('data-s'), v);
+    else if (act === 'cfilter') { state.cfilter = v; rerender(); }
+    else if (act === 'bundle') {
+      if (!state.user) { location.hash = '#/login'; return; }
+      var bc = cat(v);
+      if (inCart(v, '*')) state.cart = state.cart.filter(function (x) { return !(x.svc === v && x.id === '*'); });
+      else { state.cart = state.cart.filter(function (x) { return x.svc !== v; }); state.cart.push({ svc: v, id: '*', t: bc.title + ' — الباقة كاملة', price: num(bc.bundle.price) }); }
+      saveCart(); rerender();
+    }
+    else if (act === 'rmcart') { state.cart.splice(Number(v), 1); saveCart(); rerender(); }
+    else if (act === 'selbatch') { state.selBatch = v; rerender(); }
+    else if (act === 'selplan') { state.selPlan = v; rerender(); }
+    else if (act === 'addcourse') {
+      if (!state.user) { location.hash = '#/login'; return; }
+      var co = courseById(v), key = v + '__' + state.selBatch, bb = batchOf(co, state.selBatch);
+      if (!inCart('course', key)) {
+        state.cart = state.cart.filter(function (x) { return !(x.svc === 'course' && x.id.split('__')[0] === v); });
+        var inst = state.selPlan === 'inst' && co.inst && co.inst.on && (co.inst.plan || []).length > 1;
+        state.cart.push({ svc: 'course', id: key, t: co.en + ' — ' + (bb ? bb.label : '') + (inst ? ' (القسط 1 من ' + co.inst.plan.length + ')' : ''), price: inst ? num(co.inst.plan[0].amount) : num(co.price), plan: inst ? 'inst' : 'full', inst: 1, of: inst ? co.inst.plan.length : 1 });
+        saveCart();
+      }
+      location.hash = '#/cart';
+    }
+    else if (act === 'payinst') {
+      var e = state.profile.courses[v], cc = courseById(v.split('__')[0]), n = num(e.paid) + 1;
+      state.cart = state.cart.filter(function (x) { return !(x.svc === 'course' && x.id === v); });
+      state.cart.push({ svc: 'course', id: v, t: cc.en + ' — القسط ' + n + ' من ' + e.of, price: num((cc.inst.plan[n - 1] || {}).amount), plan: 'inst', inst: n, of: e.of });
+      saveCart(); location.hash = '#/cart';
+    }
+    else if (act === 'submitcart') submitCart();
     else if (act === 'answer') answer(Number(v));
     else if (act === 'book') {
       var n = (document.getElementById('bk_name').value || '').trim();
@@ -623,6 +790,7 @@
   window.addEventListener('fb-auth', function (e) { loadUser(e.detail); });
   if (!window.FB) loadVideos();
 
+  try { state.cart = JSON.parse(store('cc_cart') || '[]'); } catch (e) { state.cart = []; }
   route();
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) { navigator.serviceWorker.register('sw.js').catch(function () {}); }
   var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);

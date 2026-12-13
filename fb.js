@@ -3,11 +3,11 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {
   getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult,
-  onAuthStateChanged, signOut as fbSignOut
+  onAuthStateChanged, signOut as fbSignOut, reauthenticateWithPopup
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import {
   getFirestore, doc, getDoc, setDoc, updateDoc, addDoc, deleteDoc, collection, query, where,
-  orderBy, limit, getDocs, serverTimestamp, runTransaction, writeBatch, getCountFromServer
+  orderBy, limit, getDocs, serverTimestamp, runTransaction, writeBatch, getCountFromServer, Timestamp
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 export const firebaseConfig = {
@@ -25,7 +25,7 @@ export const auth = getAuth(app);
 export const db = getFirestore(app);
 export const fs = {
   doc, getDoc, setDoc, updateDoc, addDoc, deleteDoc, collection, query, where, orderBy, limit,
-  getDocs, serverTimestamp, runTransaction, writeBatch, getCountFromServer
+  getDocs, serverTimestamp, runTransaction, writeBatch, getCountFromServer, Timestamp
 };
 
 export async function signIn() {
@@ -39,6 +39,17 @@ export async function signIn() {
     }
     throw e;
   }
+}
+// صلاحية رفع الملفات على جوجل درايف بتاع المركز (للوحة التحكم بس)
+let driveTok = null, driveExp = 0;
+export async function driveToken() {
+  if (driveTok && Date.now() < driveExp) return driveTok;
+  const p = new GoogleAuthProvider();
+  p.addScope('https://www.googleapis.com/auth/drive.file');
+  const r = await reauthenticateWithPopup(auth.currentUser, p);
+  driveTok = GoogleAuthProvider.credentialFromResult(r).accessToken;
+  driveExp = Date.now() + 50 * 60 * 1000;
+  return driveTok;
 }
 export function signOut() { return fbSignOut(auth); }
 export function isAdmin(u) { return !!u && u.email === ADMIN_EMAIL && u.emailVerified; }

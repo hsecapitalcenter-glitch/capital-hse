@@ -12,20 +12,13 @@ window.APP_DATA = {
   instagram: 'https://www.instagram.com/capital_center_hse',
   tiktok: 'https://www.tiktok.com/@capitalcenter',
 
-  stats: [
-    { n: '4', l: 'كورسات' },
-    { n: '5', l: 'اختبارات' },
-    { n: '62', l: 'فيديو' },
-    { n: '16K', l: 'متابع' }
-  ],
-
   // topics فاضية = القسم مش هيظهر. duration / nextBatch فاضيين = مش هيظهروا.
   courses: [
-    { id: 'risk', en: 'Risk Assessment', ar: 'تقييم المخاطر', badge: 'NASP', trainer: 'محمد سامي', duration: '', nextBatch: '',
+    { id: 'risk', en: 'Risk Assessment', ar: 'تقييم المخاطر', badge: 'NASP', trainer: 'محمد سامي', duration: '', nextBatch: '', price: '', inst: { on: false, plan: [] }, keepRec: true, lockLate: false, batches: [],
       topics: ['تحديد مصادر الخطر في موقع العمل', 'حساب درجة الخطورة على مصفوفة 5×5', 'تسلسل ضوابط التحكم واختيار المناسب', 'كتابة وتوثيق تقييم المخاطر'] },
-    { id: 'diploma', en: 'Advanced Diploma', ar: 'الدبلومة المتقدمة', badge: 'NASP', trainer: '', duration: '', nextBatch: '', topics: [] },
-    { id: 'incident', en: 'Incident Investigation', ar: 'التحقيق في الحوادث', badge: 'NASP', trainer: '', duration: '', nextBatch: '', topics: [] },
-    { id: 'docs', en: 'Documentation', ar: 'التوثيق — شهادة محلية من Capital Center', badge: 'CAPITAL', trainer: '', duration: '', nextBatch: '', topics: [] }
+    { id: 'diploma', en: 'Advanced Diploma', ar: 'الدبلومة المتقدمة', badge: 'NASP', trainer: '', duration: '', nextBatch: '', price: '', inst: { on: false, plan: [] }, keepRec: true, lockLate: false, batches: [], topics: [] },
+    { id: 'incident', en: 'Incident Investigation', ar: 'التحقيق في الحوادث', badge: 'NASP', trainer: '', duration: '', nextBatch: '', price: '', inst: { on: false, plan: [] }, keepRec: true, lockLate: false, batches: [], topics: [] },
+    { id: 'docs', en: 'Documentation', ar: 'التوثيق — شهادة محلية من Capital Center', badge: 'CAPITAL', trainer: '', duration: '', nextBatch: '', price: '', inst: { on: false, plan: [] }, keepRec: true, lockLate: false, batches: [], topics: [] }
   ],
 
   trainers: [
@@ -72,16 +65,21 @@ window.APP_DATA = {
     { id: 'confined', l: 'أماكن مغلقة' }, { id: 'emergency', l: 'الطوارئ' }, { id: 'basics', l: 'أساسيات' }
   ],
 
-  // عناوين ملفات المكتبة (اللينكات نفسها محمية ومحتاجة اشتراك، وبتتعدّل من لوحة التحكم)
-  files: [
-    { t: 'Checklist فحص السقالات', c: 'قوائم فحص' },
-    { t: 'Checklist فحص الصاروخ Angle Grinder', c: 'قوائم فحص' },
-    { t: 'Checklist فحص حزام الأمان', c: 'قوائم فحص' },
-    { t: 'نموذج تصريح عمل على ارتفاع', c: 'تصاريح العمل' },
-    { t: 'نموذج تقييم مخاطر', c: 'نماذج' },
-    { t: 'نموذج تقرير حادث', c: 'نماذج' },
-    { t: 'سياسة HSE نموذجية', c: 'سياسات' }
-  ],
+  // الخدمات: كل عنصر بسعره (price: 0 = مجاني). بيتعدّل من لوحة التحكم.
+  catalog: {
+    library: { title: 'المكتبة', desc: 'قوائم فحص ونماذج وسياسات', bundle: { on: false, price: 0 }, items: [
+        { id: 'f1', t: 'Checklist فحص السقالات', c: 'قوائم فحص', price: 0, visible: true, url: '' },
+        { id: 'f2', t: 'Checklist فحص الصاروخ Angle Grinder', c: 'قوائم فحص', price: 0, visible: true, url: '' },
+        { id: 'f3', t: 'Checklist فحص حزام الأمان', c: 'قوائم فحص', price: 0, visible: true, url: '' },
+        { id: 'f4', t: 'نموذج تصريح عمل على ارتفاع', c: 'تصاريح العمل', price: 0, visible: true, url: '' },
+        { id: 'f5', t: 'نموذج تقييم مخاطر', c: 'نماذج', price: 0, visible: true, url: '' },
+        { id: 'f6', t: 'نموذج تقرير حادث', c: 'نماذج', price: 0, visible: true, url: '' },
+        { id: 'f7', t: 'سياسة HSE نموذجية', c: 'سياسات', price: 0, visible: true, url: '' }
+    ] },
+    exams: { title: 'الاختبارات', desc: 'اختبارات وبنوك أسئلة', bundle: { on: false, price: 0 }, items: [] },
+    consult: { title: 'الاستشارات', desc: 'جلسات أونلاين مع مدربين المركز', bundle: { on: false, price: 0 }, items: [] },
+    cert: { title: 'الشهادات', desc: 'شهادات بـ QR للتحقق', bundle: { on: false, price: 0 }, items: [] }
+  },
 
   questions: [
     { t: 'إيه الفرق بين الـ Check والـ Inspection والـ Audit؟', c: 'أساسيات', video: 'NDEhrcn0wcg' },
@@ -104,14 +102,6 @@ window.APP_DATA = {
 
   // بيانات الدفع (بتتعدّل من لوحة التحكم)
   payment: { instapay: '', vodafone: '', note: 'التفعيل بيتم من المركز بعد التأكد من التحويل.' },
-
-  // الخدمات المدفوعة (الأسعار بتتعدّل من لوحة التحكم)
-  services: [
-    { id: 'library', title: 'باقة ملفات المكتبة كاملة', desc: 'كل قوائم الفحص والنماذج والسياسات، وتنزيل PDF وتحديثات مستمرة', price: '', enabled: true },
-    { id: 'exams', title: 'الاختبارات المتقدمة وبنك الأسئلة', desc: 'اختبارات أعمق وبنك أسئلة كامل للمراجعة قبل الامتحانات والمقابلات', price: '', enabled: true },
-    { id: 'cert', title: 'إصدار شهادة بـ QR', desc: 'شهادة باسمك عليها QR Code أي شركة تقدر تتحقق منه', price: '', enabled: true },
-    { id: 'consult', title: 'استشارة أو محاضرة أونلاين', desc: 'جلسة أونلاين مع مدرب من المركز في الموضوع اللي تختاره', price: '', enabled: true }
-  ],
 
   // لينك صفحة التحقق من الشهادات
   verifyBase: 'https://hsecapitalcenter-glitch.github.io/capital-hse/verify.html'

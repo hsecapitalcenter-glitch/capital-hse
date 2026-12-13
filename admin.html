@@ -32,6 +32,7 @@ h2{margin:6px 0 0;font-size:17px;color:var(--g)}
 label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:var(--g)}
 input,select,textarea{font-family:inherit;font-size:14px;border:1.5px solid #D6CEBB;border-radius:10px;padding:8px 10px;background:#fff;color:#1B1B1B;min-height:42px}
 textarea{min-height:70px;resize:vertical}
+.tbl input,.tbl select{min-height:38px}
 .btn{height:42px;padding:0 16px;border-radius:10px;border:0;font-weight:800}
 .green{background:var(--g);color:#fff}.gold{background:var(--gold);color:var(--g)}
 .line{background:#fff;border:1.5px solid var(--g);color:var(--g)}
@@ -64,14 +65,14 @@ textarea{min-height:70px;resize:vertical}
     <img src="logo-full-white.png" alt="Capital Center HSE">
     <button data-tab="home" class="on">الرئيسية</button>
     <button data-tab="payments">طلبات الدفع <span class="pill" id="pcount">0</span></button>
-    <button data-tab="users">المشتركين</button>
+    <button data-tab="users">المشتركين والتفعيل</button>
+    <button data-tab="pricing">المحتوى والأسعار</button>
+    <button data-tab="courses">الكورسات والدفعات</button>
+    <button data-tab="materials">ملفات وتسجيلات الدفعات</button>
     <button data-tab="certs">الشهادات</button>
     <button data-tab="daily">سؤال اليوم</button>
     <button data-tab="notifs">الإشعارات</button>
-    <button data-tab="services">الخدمات والأسعار والدفع</button>
-    <button data-tab="library">المكتبة والمحتوى المدفوع</button>
-    <button data-tab="courses">الكورسات والمدربين</button>
-    <button data-tab="contact">بيانات التواصل</button>
+    <button data-tab="contact">التواصل والدفع والمدربين</button>
     <div class="who" id="who"></div>
     <button id="logout" style="color:#F2B21B">تسجيل خروج</button>
   </aside>
