@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.capitalcenter.hse",
+      "sha256_cert_fingerprints": [
+        "90:E8:68:6B:D3:B4:AF:F8:57:8D:5B:54:41:A6:95:20:72:88:A9:0D:D0:89:41:C5:43:EE:26:86:92:D9:E9:0E"
+      ]
+    }
+  }
+]
