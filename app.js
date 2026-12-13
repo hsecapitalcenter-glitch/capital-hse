@@ -7,7 +7,7 @@
     vcat: 'all', libTab: 'files', mode: 'حضوري', l: 3, s: 4, w: 5, legs: 2, a: 60, swl: 5,
     user: null, profile: null, score: null, rank: null, certs: null, payments: null,
     notifs: [], daily: undefined, answered: null, board: null, receipt: '', method: 'إنستاباي', busy: false,
-    cart: [], cfilter: 'all', cfiles: {}, crecs: {}, batches: {}, selBatch: null, selPlan: 'full', yt: {}, certCount: null
+    cart: [], enStep: 1, cfilter: 'all', cfiles: {}, crecs: {}, batches: {}, selBatch: null, selPlan: 'full', yt: {}, certCount: null
   };
 
   // ---------- helpers ----------
@@ -52,6 +52,30 @@
     return Math.max(0, num(b.seats) - t);
   }
   function fmtDate(ts) { if (!ts) return ''; var d = ts.toDate ? ts.toDate() : new Date(ts.seconds ? ts.seconds * 1000 : ts); return d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }); }
+  // فتح ملف: الملفات المرفوعة جوه البرنامج بتنزل على طول، ولينكات درايف بتتحول لتنزيل مباشر
+  function driveDirect(u) {
+    var m = /drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{10,})/.exec(u || '');
+    return m ? 'https://drive.google.com/uc?export=download&id=' + m[1] : u;
+  }
+  function openFile(url) {
+    if (!url) { toast('الملف ده هيتضاف قريباً'); return; }
+    if (url.indexOf('app:') !== 0) { openExt(driveDirect(url)); return; }
+    var F = fb(), fid = url.slice(4);
+    if (!F) { toast('محتاج إنترنت'); return; }
+    toast('بينزل…');
+    F.fs.getDoc(F.fs.doc(F.db, 'files', fid)).then(function (m) {
+      if (!m.exists()) throw new Error('missing');
+      var meta = m.data();
+      return F.fs.getDocs(F.fs.collection(F.db, 'files', fid, 'chunks')).then(function (qs) {
+        var parts = qs.docs.slice().sort(function (a, b) { return a.id < b.id ? -1 : 1; }).map(function (d) { return d.data().d.toUint8Array(); });
+        var blob = new Blob(parts, { type: meta.type || 'application/octet-stream' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = meta.name || 'file';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+      });
+    }).catch(function (e) { console.warn(e); toast('مش قادر أنزّل الملف دلوقتي'); });
+  }
   function fail(e) { console.error(e); toast('حصلت مشكلة، جرّب تاني'); }
 
   var I = {
@@ -277,8 +301,7 @@
         body += '<b style="font-size:14px;color:#084523">طريقة الدفع</b><div class="seg"><button data-act="selplan" data-v="full" class="' + (state.selPlan !== 'inst' ? 'on' : '') + '">كامل ' + money(c.price) + '</button><button data-act="selplan" data-v="inst" class="' + (state.selPlan === 'inst' ? 'on' : '') + '">تقسيط</button></div>' +
           (state.selPlan === 'inst' ? '<div class="card mut" style="font-size:12px;line-height:1.8">' + esc(planText(c)) + '</div>' : '');
       }
-      var inc = inCart('course', c.id + '__' + state.selBatch);
-      body += state.selBatch ? '<button class="btn gold" data-act="addcourse" data-v="' + esc(c.id) + '">' + (inc ? '✓ في السلة — افتح السلة' : 'اشترك في الدفعة') + '</button>' : '<div class="card mut">كل الدفعات اكتملت.</div>';
+      body += state.selBatch ? (pendingKey('course', c.id + '__' + state.selBatch) ? '<div class="card" style="background:#FFF7E0">' + chip('طلبك قيد المراجعة', 'wait') + '</div>' : '<button class="btn gold" data-act="addcourse" data-v="' + esc(c.id) + '">اشترك في الدفعة</button>') : '<div class="card mut">كل الدفعات اكتملت.</div>';
     }
     return header('تفاصيل الكورس') +
       '<section class="hero"><div class="row" style="justify-content:space-between"><div class="en" style="font-size:22px">' + esc(c.en) + '</div><span class="badge" style="background:#F2B21B;color:#084523">' + esc(c.badge) + '</span></div>' +
@@ -289,6 +312,98 @@
       (c.trainer ? '<div class="card"><div class="mut">المدرب</div><b>' + esc(c.trainer) + '</b></div>' : '') +
       body + '<button class="btn line" data-act="wa">اسأل على واتساب</button>';
   };
+
+  function courseItem(key, mode) {
+    var c = courseById(key.split('__')[0]), b = batchOf(c, key.split('__')[1]) || {};
+    if (mode === 'inst') {
+      var e = state.profile.courses[key], n = num(e.paid) + 1;
+      return { svc: 'course', id: key, t: c.en + ' — ' + (b.label || '') + ' — القسط ' + n + ' من ' + e.of, price: num((c.inst.plan[n - 1] || {}).amount), plan: 'inst', inst: n, of: e.of };
+    }
+    var inst = state.selPlan === 'inst' && c.inst && c.inst.on && (c.inst.plan || []).length > 1;
+    return { svc: 'course', id: key, t: c.en + ' — ' + (b.label || '') + (inst ? ' (القسط 1 من ' + c.inst.plan.length + ')' : ''), price: inst ? num(c.inst.plan[0].amount) : num(c.price), plan: inst ? 'inst' : 'full', inst: 1, of: inst ? c.inst.plan.length : 1 };
+  }
+  function stepper(n) {
+    var dot = function (i, label) {
+      var done = n > i, on = n === i;
+      return '<span style="width:28px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:800;' + (done ? 'background:#0E6B3A;color:#fff' : on ? 'background:#084523;color:#F2B21B' : 'background:#fff;border:2px solid #D6CEBB;color:#5A645D') + '">' + (done ? '✓' : i) + '</span><span style="font-weight:700;color:' + (done ? '#0E6B3A' : on ? '#084523' : '#5A645D') + '">' + label + '</span>';
+    };
+    return '<div class="row" style="gap:8px;font-size:13px">' + dot(1, 'بياناتك') + '<span class="grow" style="height:3px;border-radius:2px;background:' + (n > 1 ? '#084523' : '#D6CEBB') + '"></span>' + dot(2, 'الدفع') + '</div>';
+  }
+
+  S.enroll = function (key, mode) {
+    if (!state.user) return header('الاشتراك في الكورس') + needLogin('سجّل دخول عشان تشترك');
+    var c = courseById((key || '').split('__')[0]), b = c && batchOf(c, key.split('__')[1]);
+    if (!c || !b) return header('الاشتراك في الكورس') + '<div class="card mut">الدفعة دي مش موجودة.</div>';
+    if (!state.profile || state.payments === null) return header('الاشتراك في الكورس') + spinner();
+    var p = state.profile;
+    if (mode !== 'inst' && enrollKeys().indexOf(key) >= 0) return header('الاشتراك في الكورس') + '<div class="okbox"><b>إنت مشترك في الدفعة دي ✓</b></div><a class="btn green" href="#/mycourse/' + esc(key) + '">افتح الكورس</a>';
+    if (pendingKey('course', key) && state.enStep !== 3) return header('الاشتراك في الكورس') + '<div class="card" style="background:#FFF7E0;border:1.5px solid #E3B341"><b style="color:#7A5600">طلبك قيد المراجعة</b><p style="font-size:13px;line-height:1.7;margin-top:6px">أول ما المركز يأكد التحويل، الكورس هيظهر في "كورساتي".</p></div>';
+    var step = mode === 'inst' ? Math.max(2, state.enStep || 2) : (state.enStep || 1);
+    var banner = '<div class="hero" style="padding:10px 14px;font-size:13px"><b class="ltr">' + esc(c.en) + '</b> · ' + esc(b.label) + (b.mode ? ' — ' + esc(b.mode) : '') + '</div>';
+    if (step === 3) {
+      return header('الاشتراك في الكورس') + stepper(3) +
+        '<div class="card" style="display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;border-top:6px solid #0E6B3A;padding:22px 16px">' + ic('check', '#0E6B3A', 52) +
+        '<b style="font-size:18px;color:#0E6B3A">طلب اشتراكك وصل</b><div style="font-size:13px;line-height:1.8">أول ما المركز يأكد التحويل، هتبقى مشترك والكورس هيظهر في "كورساتي".</div></div><a class="btn green" href="#/me">حسابي</a>';
+    }
+    if (step === 1) {
+      return header('الاشتراك في الكورس') + stepper(1) + banner +
+        '<label class="f">الاسم رباعي (زي البطاقة) *<input class="f" id="en_name" value="' + esc(p.name || state.user.displayName || '') + '"></label>' +
+        '<label class="f">رقم الموبايل *<input class="f" id="en_phone" dir="ltr" inputmode="tel" value="' + esc(p.phone || '') + '" placeholder="01xxxxxxxxx" style="text-align:right"></label>' +
+        '<label class="f">الرقم القومي (14 رقم) *<input class="f" id="en_nid" dir="ltr" inputmode="numeric" maxlength="14" value="' + esc(p.nationalId || '') + '" placeholder="xxxxxxxxxxxxxx" style="text-align:right;letter-spacing:1px"></label>' +
+        '<label class="f">الإيميل *<input class="f" id="en_email" dir="ltr" inputmode="email" value="' + esc(p.contactEmail || state.user.email || '') + '" style="text-align:right"></label>' +
+        '<div class="card mut" style="font-size:12px">بياناتك بتظهر ليك وللمركز بس، والاسم بيتكتب في الشهادة. الرقم القومي بيتحفظ عشان مايتطلبش منك تاني.</div>' +
+        '<button class="btn green" data-act="enroll1" data-v="' + esc(key) + '"' + (state.busy ? ' disabled' : '') + '>التالي: الدفع ←</button>';
+    }
+    var item = courseItem(key, mode);
+    var P = D.payment || {}, methods = [];
+    if (P.instapay) methods.push(['إنستاباي', P.instapay]);
+    if (P.vodafone) methods.push(['فودافون كاش', P.vodafone]);
+    if (methods.length && !methods.some(function (m) { return m[0] === state.method; })) state.method = methods[0][0];
+    return header(mode === 'inst' ? 'دفع القسط' : 'الاشتراك في الكورس') + stepper(2) + banner +
+      '<div class="card" style="padding:6px 14px;font-size:14px"><div class="row" style="justify-content:space-between;padding:9px 0;border-bottom:1px solid #EEE8DC"><span>الدفع</span><b>' + (item.plan === 'inst' ? 'القسط ' + item.inst + ' من ' + item.of : 'كامل') + '</b></div>' +
+      '<div class="row" style="justify-content:space-between;padding:9px 0;font-size:16px"><b style="color:#084523">المطلوب تحويله</b><b style="color:#084523">' + money(item.price) + '</b></div></div>' +
+      '<div class="card" style="display:flex;flex-direction:column;gap:8px"><b style="font-size:14px;color:#084523">حوّل المبلغ على</b>' +
+      (methods.length ? methods.map(function (m) {
+        return '<div class="row" style="gap:8px;background:#F4EFE4;border-radius:12px;padding:8px 10px"><span class="grow" style="font-size:13px"><b>' + m[0] + ':</b> <bdi dir="ltr">' + esc(m[1]) + '</bdi></span><button class="pick" style="height:38px;padding:0 12px;font-size:12px" data-act="copy" data-v="' + esc(m[1]) + '">نسخ</button></div>';
+      }).join('') + '<div class="seg">' + methods.map(function (m) { return '<button data-act="method" data-v="' + m[0] + '" class="' + (state.method === m[0] ? 'on' : '') + '">حوّلت بـ ' + m[0] + '</button>'; }).join('') + '</div>'
+        : '<p class="mut">بيانات التحويل لسه ما اتضافتش. اسأل على واتساب.</p>') + '</div>' +
+      '<div class="card" style="display:flex;flex-direction:column;gap:8px"><b style="font-size:14px;color:#084523">ارفع صورة التحويل</b>' +
+      '<label style="border:2px dashed #B9B09B;background:#FBF8F1;border-radius:12px;min-height:92px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#5A645D;cursor:pointer;overflow:hidden">' +
+      (state.receipt ? '<img src="' + state.receipt + '" alt="صورة التحويل" style="max-height:160px;max-width:100%">' : '<span style="font-size:13px;font-weight:700">اختار صورة من الموبايل</span>') +
+      '<input type="file" accept="image/*" id="receipt" style="display:none"></label>' +
+      '<label class="f">رقم العملية أو آخر 4 أرقام من الموبايل المحوِّل<input class="f" id="pay_ref" dir="ltr"></label></div>' +
+      (mode !== 'inst' ? '<button class="btn line" data-act="enback">← رجوع لبياناتك</button>' : '') +
+      '<button class="btn gold" data-act="enroll2" data-v="' + esc(key) + '" data-m="' + (mode || '') + '"' + (state.busy || !methods.length ? ' disabled' : '') + '>' + (state.busy ? 'بيبعت…' : 'تأكيد الاشتراك') + '</button>';
+  };
+
+  function enroll1(key) {
+    var F = fb(); if (!F) return;
+    var v = function (id) { return (document.getElementById(id).value || '').trim(); };
+    var d = { name: v('en_name'), phone: v('en_phone'), nationalId: v('en_nid').replace(/\D/g, ''), contactEmail: v('en_email') };
+    if (d.name.split(/\s+/).length < 3) { toast('اكتب اسمك ثلاثي أو رباعي'); return; }
+    if (!/^[0-9+\s]{10,15}$/.test(d.phone)) { toast('اكتب رقم موبايل صحيح'); return; }
+    if (!/^[23]\d{13}$/.test(d.nationalId)) { toast('الرقم القومي لازم يكون 14 رقم'); return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.contactEmail)) { toast('اكتب إيميل صحيح'); return; }
+    state.busy = true; rerender();
+    F.fs.setDoc(F.fs.doc(F.db, 'users', state.user.uid), d, { merge: true }).then(function () {
+      Object.assign(state.profile, d); state.busy = false; state.enStep = 2; rerender(); screen.scrollTop = 0;
+    }).catch(function (e) { state.busy = false; fail(e); rerender(); });
+  }
+  function enroll2(key, mode) {
+    var F = fb(); if (!F) return;
+    if (!state.receipt) { toast('ارفع صورة التحويل الأول'); return; }
+    var item = courseItem(key, mode), p = state.profile || {};
+    var ref = (document.getElementById('pay_ref').value || '').trim();
+    state.busy = true; rerender();
+    F.fs.addDoc(F.fs.collection(F.db, 'payments'), {
+      uid: state.user.uid, email: state.user.email, name: p.name || '', phone: p.phone || '',
+      enrollee: { name: p.name || '', phone: p.phone || '', nationalId: p.nationalId || '', email: p.contactEmail || state.user.email },
+      items: [item], total: item.price, method: state.method, ref: ref, receipt: state.receipt, status: 'pending', createdAt: F.fs.serverTimestamp()
+    }).then(function (r) {
+      state.payments = (state.payments || []).concat([{ id: r.id, items: [item], total: item.price, status: 'pending' }]);
+      state.receipt = ''; state.busy = false; state.enStep = 3; rerender(); screen.scrollTop = 0;
+    }).catch(function (e) { state.busy = false; fail(e); rerender(); });
+  }
 
   S.mycourse = function (key) {
     if (!state.user) return header('كورساتي') + needLogin();
@@ -312,7 +427,7 @@
     if (f === null || f === undefined) filesHtml = spinner();
     else if (f.denied) filesHtml = '<div class="card mut">الملفات واللينكات مقفولة مؤقتاً لحد ما القسط يتدفع.</div>';
     else filesHtml = (f.zoom ? '<button class="btn green" data-act="ext" data-v="' + esc(f.zoom) + '">ادخل المحاضرة الأونلاين</button>' : '') +
-      ((f.files || []).length ? (f.files || []).map(function (x) { return '<button class="card row" style="border:0;width:100%;text-align:right" data-act="ext" data-v="' + esc(x.url) + '"><span class="pdf">ملف</span><b class="grow" style="font-size:14px">' + esc(x.t) + '</b>' + ic('dl', '#084523', 18) + '</button>'; }).join('') : '<div class="card mut">لسه مفيش ملفات.</div>');
+      ((f.files || []).length ? (f.files || []).map(function (x) { return '<button class="card row" style="border:0;width:100%;text-align:right" data-act="file" data-v="' + esc(x.url) + '"><span class="pdf">ملف</span><b class="grow" style="font-size:14px">' + esc(x.t) + '</b>' + ic('dl', '#084523', 18) + '</button>'; }).join('') : '<div class="card mut">لسه مفيش ملفات.</div>');
     var recHtml;
     if (r === null || r === undefined) recHtml = spinner();
     else if (r.denied) recHtml = '<div class="card mut">' + (f && f.denied ? 'التسجيلات مقفولة مؤقتاً لحد ما القسط يتدفع.' : 'التسجيلات اتقفلت بعد نهاية الكورس.') + '</div>';
@@ -622,9 +737,9 @@
   function itemTap(svc, id) {
     var c = cat(svc), it = c && (c.items || []).filter(function (x) { return x.id === id; })[0];
     if (!it) return;
-    if (!num(it.price)) { if (it.url) openExt(it.url); else toast('الملف ده هيتضاف قريباً'); return; }
+    if (!num(it.price)) { openFile(it.url); return; }
     if (ownsItem(svc, id)) {
-      loadPaidItem(svc, id, function (d) { if (d && d.url) openExt(d.url); else if (d && d.note) toast(d.note); else toast('المركز هيتواصل معاك بالتفاصيل'); });
+      loadPaidItem(svc, id, function (d) { if (d && d.url) openFile(d.url); else if (d && d.note) toast(d.note); else toast('المركز هيتواصل معاك بالتفاصيل'); });
       return;
     }
     if (!state.user) { location.hash = '#/login'; return; }
@@ -688,7 +803,7 @@
     if (name === 'assess') { history.replaceState(null, '', '#/home'); openPlatform(); name = 'home'; }
     if (name === 'profile') name = 'me';
     var fn = S[name] || S.home;
-    screen.innerHTML = fn(parts[1]);
+    screen.innerHTML = fn(parts[1], parts[2]);
     var main = TABS.some(function (t) { return t.r === name; });
     tabsEl.classList.toggle('hidden', !main || name === 'login');
     var cb = document.getElementById('cartbar');
@@ -725,6 +840,7 @@
     else if (act === 'wa') wa('السلام عليكم، عندي استفسار');
     else if (act === 'platform') openPlatform();
     else if (act === 'ext') openExt(v);
+    else if (act === 'file') openFile(v);
     else if (act === 'yt') openExt('https://www.youtube.com/watch?v=' + v);
     else if (act === 'vcat') { state.vcat = v; rerender(); }
     else if (act === 'lib') { state.libTab = v; rerender(); }
@@ -750,23 +866,11 @@
     else if (act === 'rmcart') { state.cart.splice(Number(v), 1); saveCart(); rerender(); }
     else if (act === 'selbatch') { state.selBatch = v; rerender(); }
     else if (act === 'selplan') { state.selPlan = v; rerender(); }
-    else if (act === 'addcourse') {
-      if (!state.user) { location.hash = '#/login'; return; }
-      var co = courseById(v), key = v + '__' + state.selBatch, bb = batchOf(co, state.selBatch);
-      if (!inCart('course', key)) {
-        state.cart = state.cart.filter(function (x) { return !(x.svc === 'course' && x.id.split('__')[0] === v); });
-        var inst = state.selPlan === 'inst' && co.inst && co.inst.on && (co.inst.plan || []).length > 1;
-        state.cart.push({ svc: 'course', id: key, t: co.en + ' — ' + (bb ? bb.label : '') + (inst ? ' (القسط 1 من ' + co.inst.plan.length + ')' : ''), price: inst ? num(co.inst.plan[0].amount) : num(co.price), plan: inst ? 'inst' : 'full', inst: 1, of: inst ? co.inst.plan.length : 1 });
-        saveCart();
-      }
-      location.hash = '#/cart';
-    }
-    else if (act === 'payinst') {
-      var e = state.profile.courses[v], cc = courseById(v.split('__')[0]), n = num(e.paid) + 1;
-      state.cart = state.cart.filter(function (x) { return !(x.svc === 'course' && x.id === v); });
-      state.cart.push({ svc: 'course', id: v, t: cc.en + ' — القسط ' + n + ' من ' + e.of, price: num((cc.inst.plan[n - 1] || {}).amount), plan: 'inst', inst: n, of: e.of });
-      saveCart(); location.hash = '#/cart';
-    }
+    else if (act === 'addcourse') { if (!state.user) { location.hash = '#/login'; return; } state.enStep = 1; state.receipt = ''; location.hash = '#/enroll/' + v + '__' + state.selBatch; }
+    else if (act === 'payinst') { state.enStep = 2; state.receipt = ''; location.hash = '#/enroll/' + v + '/inst'; }
+    else if (act === 'enroll1') enroll1(v);
+    else if (act === 'enroll2') enroll2(v, el.getAttribute('data-m'));
+    else if (act === 'enback') { state.enStep = 1; rerender(); }
     else if (act === 'submitcart') submitCart();
     else if (act === 'answer') answer(Number(v));
     else if (act === 'book') {
@@ -790,7 +894,7 @@
   window.addEventListener('fb-auth', function (e) { loadUser(e.detail); });
   if (!window.FB) loadVideos();
 
-  try { state.cart = JSON.parse(store('cc_cart') || '[]'); } catch (e) { state.cart = []; }
+  try { state.cart = JSON.parse(store('cc_cart') || '[]').filter(function (x) { return x.svc !== 'course'; }); } catch (e) { state.cart = []; }
   route();
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) { navigator.serviceWorker.register('sw.js').catch(function () {}); }
   var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);

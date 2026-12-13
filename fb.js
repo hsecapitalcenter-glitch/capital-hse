@@ -7,7 +7,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import {
   getFirestore, doc, getDoc, setDoc, updateDoc, addDoc, deleteDoc, collection, query, where,
-  orderBy, limit, getDocs, serverTimestamp, runTransaction, writeBatch, getCountFromServer, Timestamp
+  orderBy, limit, getDocs, serverTimestamp, runTransaction, writeBatch, getCountFromServer, Timestamp, Bytes
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 export const firebaseConfig = {
@@ -25,7 +25,7 @@ export const auth = getAuth(app);
 export const db = getFirestore(app);
 export const fs = {
   doc, getDoc, setDoc, updateDoc, addDoc, deleteDoc, collection, query, where, orderBy, limit,
-  getDocs, serverTimestamp, runTransaction, writeBatch, getCountFromServer, Timestamp
+  getDocs, serverTimestamp, runTransaction, writeBatch, getCountFromServer, Timestamp, Bytes
 };
 
 export async function signIn() {

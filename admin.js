@@ -95,6 +95,7 @@ V.payments = async () => {
       return '<div class="card"><div class="row"><div class="grow"><b style="font-size:16px">' + esc(p.name) + '</b><div class="mut" dir="ltr" style="text-align:right">' + esc(p.email) + ' · ' + esc(p.phone) + '</div></div><b style="font-size:18px;color:#084523">' + money(p.total ?? p.amount) + '</b></div>' +
         '<div class="row" style="align-items:flex-start"><img class="receipt" src="' + esc(p.receipt) + '" alt="صورة التحويل" data-zoom><div class="grow" style="display:flex;flex-direction:column;gap:4px">' +
         items.map((x) => '<div>• ' + esc(x.t || itemTitle(x.svc, x.id)) + ' — <b>' + money(x.price) + '</b></div>').join('') +
+        (p.enrollee ? '<div class="item" style="padding:8px 10px;font-size:13px">بيانات المشترك: <b>' + esc(p.enrollee.name) + '</b> · <span dir="ltr">' + esc(p.enrollee.phone) + '</span> · الرقم القومي: <b dir="ltr">' + esc(p.enrollee.nationalId) + '</b> · <span dir="ltr">' + esc(p.enrollee.email) + '</span></div>' : '') +
         '<div class="mut">الوسيلة: ' + esc(p.method) + ' · رقم العملية: <span dir="ltr">' + esc(p.ref || '—') + '</span> · ' + (p.createdAt ? new Date(p.createdAt.seconds * 1000).toLocaleString('ar-EG') : '') + '</div>' +
         '<div class="row" style="margin-top:6px"><button class="btn green" data-ok="' + p.id + '">تفعيل كل اللي في الطلب</button><button class="btn red" data-no="' + p.id + '">رفض</button></div></div></div></div>';
     }).join('');
@@ -150,10 +151,10 @@ V.users = async () => {
   await loadUsers();
   const draw = (q) => {
     const list = users.filter((u) => !q || [u.name, u.email, u.phone, u.company].join(' ').toLowerCase().includes(q.toLowerCase()));
-    $('#ulist').innerHTML = '<table class="tbl"><thead><tr><th scope="col">الاسم</th><th scope="col">الموبايل</th><th scope="col">الإيميل</th><th scope="col">الوظيفة / المحافظة</th><th scope="col">المفعّل له</th><th scope="col">إجراء</th></tr></thead><tbody>' +
+    $('#ulist').innerHTML = '<table class="tbl"><thead><tr><th scope="col">الاسم</th><th scope="col">الموبايل</th><th scope="col">الإيميل</th><th scope="col">الرقم القومي</th><th scope="col">الوظيفة / المحافظة</th><th scope="col">المفعّل له</th><th scope="col">إجراء</th></tr></thead><tbody>' +
       list.map((u) => {
         const n = Object.keys(u.purchases || {}).filter((k) => u.purchases[k]).length;
-        return '<tr><th scope="row" style="color:#1B1B1B">' + esc(u.name) + '<div class="mut">' + esc(u.company || '') + '</div></th><td dir="ltr" style="text-align:right">' + esc(u.phone) + '</td><td dir="ltr" style="text-align:right">' + esc(u.email) + '</td><td>' + esc([u.job, u.gov].filter(Boolean).join(' / ')) + '</td><td>' + n + ' عنصر</td><td><button class="btn line" data-u="' + u.uid + '">تفعيل / إدارة</button></td></tr>';
+        return '<tr><th scope="row" style="color:#1B1B1B">' + esc(u.name) + '<div class="mut">' + esc(u.company || '') + '</div></th><td dir="ltr" style="text-align:right">' + esc(u.phone) + '</td><td dir="ltr" style="text-align:right">' + esc(u.email) + '</td><td dir="ltr" style="text-align:right">' + esc(u.nationalId || '') + '</td><td>' + esc([u.job, u.gov].filter(Boolean).join(' / ')) + '</td><td>' + n + ' عنصر</td><td><button class="btn line" data-u="' + u.uid + '">تفعيل / إدارة</button></td></tr>';
       }).join('') + '</tbody></table>';
     $('#ulist').querySelectorAll('[data-u]').forEach((b) => b.onclick = () => show('activate', b.dataset.u));
   };
@@ -161,8 +162,8 @@ V.users = async () => {
   draw('');
   $('#uq').oninput = (e) => draw(e.target.value.trim());
   $('#csv').onclick = () => {
-    const head = ['الاسم', 'الموبايل', 'الإيميل', 'الوظيفة', 'المحافظة', 'الشركة', 'المفعّل له'];
-    const rows = users.map((u) => [u.name, u.phone, u.email, u.job, u.gov, u.company, Object.keys(u.purchases || {}).filter((k) => u.purchases[k]).map((k) => { const [s, ...r] = k.split(':'); return itemTitle(s, r.join(':')); }).join(' | ')]);
+    const head = ['الاسم', 'الموبايل', 'الإيميل', 'الرقم القومي', 'الوظيفة', 'المحافظة', 'الشركة', 'المفعّل له'];
+    const rows = users.map((u) => [u.name, u.phone, u.email, (u.nationalId ? '="' + u.nationalId + '"' : ''), u.job, u.gov, u.company, Object.keys(u.purchases || {}).filter((k) => u.purchases[k]).map((k) => { const [s, ...r] = k.split(':'); return itemTitle(s, r.join(':')); }).join(' | ')]);
     const csv = '﻿' + [head, ...rows].map((r) => r.map((x) => '"' + String(x ?? '').replace(/"/g, '""') + '"').join(',')).join('\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'Capital-HSE-subscribers.csv'; a.click();
   };
@@ -219,13 +220,13 @@ V.pricing = async (svcArg) => {
   const row = (x) => '<tr data-id="' + esc(x.id) + '"><td><input data-f="t" value="' + esc(x.t) + '" aria-label="الاسم" style="width:100%"></td><td><input data-f="c" value="' + esc(x.c || '') + '" aria-label="التصنيف" style="width:100%"></td>' +
     '<td><select data-f="type" aria-label="مجاني أو مدفوع"><option value="free"' + (num(x.price) ? '' : ' selected') + '>مجاني</option><option value="paid"' + (num(x.price) ? ' selected' : '') + '>مدفوع</option></select></td>' +
     '<td><input data-f="price" type="number" min="0" value="' + (num(x.price) || '') + '" aria-label="السعر" style="width:90px"></td>' +
-    '<td><input data-f="url" dir="ltr" value="' + esc(num(x.price) ? urls[x.id] || '' : x.url || '') + '" aria-label="اللينك" placeholder="https://drive.google.com/..." style="width:100%"></td>' +
+    '<td>' + (() => { const u = num(x.price) ? urls[x.id] || '' : x.url || ''; return u.startsWith('app:') ? '<input data-f="url" type="hidden" value="' + esc(u) + '"><span class="badge">ملف مرفوع على البرنامج ✓</span>' : '<input data-f="url" dir="ltr" value="' + esc(u) + '" aria-label="اللينك" placeholder="الصق لينك أو ارفع ملف" style="width:100%">'; })() + '</td>' +
     '<td><input data-f="visible" type="checkbox" ' + (x.visible === false ? '' : 'checked') + ' aria-label="ظاهر" style="width:20px;min-height:20px;accent-color:#084523"></td><td><button class="btn red" data-rm style="height:36px">حذف</button></td></tr>';
   main.innerHTML = '<h1>المحتوى والأسعار</h1><div class="row">' + Object.keys(SVCS).map((s) => '<button class="btn ' + (s === svc ? 'green' : 'line') + '" data-svc="' + s + '">' + SVCS[s] + '</button>').join('') + '</div>' +
     '<div class="card"><div class="grid"><label>اسم القسم<input id="p_title" value="' + esc(cat.title) + '"></label><label>وصف قصير<input id="p_desc" value="' + esc(cat.desc || '') + '"></label></div>' +
     '<div class="row"><label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="b_on" ' + (cat.bundle?.on ? 'checked' : '') + ' style="width:20px;min-height:20px;accent-color:#084523">الباقة كاملة (كل العناصر المدفوعة)</label><label style="flex-direction:row;align-items:center;gap:8px">سعر الباقة<input id="b_price" type="number" min="0" value="' + (num(cat.bundle?.price) || '') + '" style="width:110px"> ج.م</label><span class="mut" id="sum"></span></div></div>' +
-    '<div class="scroll"><table class="tbl"><thead><tr><th scope="col" style="width:24%">الاسم</th><th scope="col" style="width:14%">التصنيف / الوصف</th><th scope="col" style="width:11%">النوع</th><th scope="col" style="width:10%">السعر</th><th scope="col" style="width:27%">اللينك (درايف أو أي لينك)</th><th scope="col" style="width:6%">ظاهر</th><th scope="col" style="width:8%"><br></th></tr></thead><tbody id="rows">' + (cat.items || []).map(row).join('') + '</tbody></table></div>' +
-    '<div class="row"><button class="btn line" id="add">+ عنصر جديد</button><button class="btn line" id="up">ارفع ملف من الجهاز (يتحفظ على درايف)</button><input type="file" id="upfile" style="display:none"><span id="upst" class="mut"></span></div>' +
+    '<div class="scroll"><table class="tbl"><thead><tr><th scope="col" style="width:24%">الاسم</th><th scope="col" style="width:14%">التصنيف / الوصف</th><th scope="col" style="width:11%">النوع</th><th scope="col" style="width:10%">السعر</th><th scope="col" style="width:27%">الملف أو اللينك</th><th scope="col" style="width:6%">ظاهر</th><th scope="col" style="width:8%"><br></th></tr></thead><tbody id="rows">' + (cat.items || []).map(row).join('') + '</tbody></table></div>' +
+    '<div class="row"><button class="btn line" id="add">+ عنصر جديد</button><button class="btn line" id="up">ارفع ملف من الجهاز (لحد 10 ميجا)</button><input type="file" id="upfile" style="display:none"><span id="upst" class="mut"></span></div>' +
     '<div class="row"><button class="btn green" id="save" style="height:50px">حفظ</button><span class="mut">المجاني بيتنزّل لأي حد. المدفوع لينكه بيظهر بس للي اشتراه أو اشترك في الباقة.</span></div>';
   main.querySelectorAll('[data-svc]').forEach((b) => b.onclick = () => show('pricing', b.dataset.svc));
   const wire = () => {
@@ -239,7 +240,8 @@ V.pricing = async (svcArg) => {
   $('#up').onclick = () => $('#upfile').click();
   $('#upfile').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
-    try { const r = await driveUpload(f, (p) => { $('#upst').textContent = 'بيترفع ' + p + '%'; }); $('#upst').textContent = 'اترفع ✓'; addRow({ id: 'i' + uid6(), t: f.name.replace(/\.[^.]+$/, ''), c: '', price: 0, visible: true, url: r.url }); }
+    const nid = 'i' + uid6();
+    try { const r = await appUpload(f, { svc, item: nid }, (p) => { $('#upst').textContent = 'بيترفع ' + p + '%'; }); $('#upst').textContent = 'اترفع ✓ — كمّل بيانات السطر الجديد ودوس حفظ'; addRow({ id: nid, t: f.name.replace(/\.[^.]+$/, ''), c: '', price: 0, visible: true, url: r.url }); }
     catch (err) { $('#upst').textContent = ''; fail(err); }
     e.target.value = '';
   };
@@ -260,6 +262,7 @@ V.pricing = async (svcArg) => {
       const b = fs.writeBatch(db);
       b.set(fs.doc(db, 'content', 'main'), { catalog: C.catalog }, { merge: true });
       Object.keys(paidUrls).forEach((id) => b.set(fs.doc(db, 'paid', svc, 'items', id), { url: paidUrls[id] }));
+      items.forEach((x) => { const u = x.url || paidUrls[x.id] || ''; if (u.startsWith('app:')) b.set(fs.doc(db, 'files', u.slice(4)), { free: !num(x.price), svc, item: x.id }, { merge: true }); });
       old.filter((id) => !items.some((x) => x.id === id)).forEach((id) => b.delete(fs.doc(db, 'paid', svc, 'items', id)));
       await b.commit(); toast('اتحفظ، وظهر للناس');
     } catch (e) { fail(e); }
@@ -330,10 +333,11 @@ V.materials = async (keyArg) => {
   main.innerHTML = '<h1>ملفات الدفعات</h1><label>الدفعة<select id="m_key">' + keys.map((k) => '<option value="' + k[0] + '"' + (k[0] === key ? ' selected' : '') + '>' + esc(k[1]) + '</option>').join('') + '</select></label>' +
     '<div class="card"><label>لينك المحاضرات الأونلاين (زووم / ميت)<input id="m_zoom" dir="ltr" value="' + esc(F.zoom || '') + '" placeholder="https://zoom.us/..."></label><button class="btn green" id="m_zsave" style="align-self:flex-start">حفظ اللينك</button></div>' +
     ['files', 'recs'].map((kind) => '<div class="card"><h2>' + (kind === 'files' ? 'ملفات الكورس' : 'التسجيلات') + '</h2>' +
+      (kind === 'recs' ? '<button class="btn gold" id="m_drive" style="align-self:flex-start"' + (driveReady ? ' disabled' : '') + '>' + (driveReady ? 'درايف مربوط ✓' : 'اربط جوجل درايف الأول (مرة واحدة)') + '</button>' : '') +
       '<label class="drop" data-drop="' + kind + '" style="border:2px dashed #B9B09B;background:#FBF8F1;border-radius:12px;min-height:90px;display:flex;align-items:center;justify-content:center;color:#5A645D;font-weight:700;cursor:pointer;text-align:center;padding:10px">اسحب ' + (kind === 'files' ? 'الملف' : 'الفيديو') + ' هنا، أو دوس واختار من الجهاز<input type="file" data-in="' + kind + '" ' + (kind === 'recs' ? 'accept="video/*"' : '') + ' style="display:none"></label><div class="mut" data-st="' + kind + '"></div>' +
       '<div class="row"><input class="grow" data-ln="' + kind + '" dir="ltr" placeholder="أو الصق لينك"><input data-lt="' + kind + '" placeholder="الاسم"><button class="btn line" data-addln="' + kind + '">إضافة</button></div>' +
       '<div>' + list(kind === 'files' ? F.files : R.items, kind) + '</div></div>').join('') +
-    '<p class="mut">اللي بترفعه هنا بيتحفظ على جوجل درايف بتاع المركز، وبيظهر لمشتركين الدفعة دي بس. أول رفع هيطلب منك تسمح للوحة تستخدم درايف.</p>';
+    '<p class="mut">الملفات (لحد 10 ميجا) بتترفع جوه البرنامج والمتدرب بينزّلها على طول. التسجيلات بتترفع على جوجل درايف بتاع المركز، وكلهم بيظهروا لمشتركين الدفعة دي بس.</p>';
   $('#m_key').onchange = (e) => show('materials', e.target.value);
   $('#m_zsave').onclick = async () => { try { await fs.setDoc(fs.doc(db, 'coursefiles', key), { zoom: $('#m_zoom').value.trim(), files: F.files }, { merge: true }); toast('اتحفظ'); } catch (e) { fail(e); } };
   const persist = async (kind) => {
@@ -343,9 +347,14 @@ V.materials = async (keyArg) => {
   const addItem = async (kind, t, url) => { (kind === 'files' ? F.files : R.items).push({ t, url, at: Date.now() }); await persist(kind); toast('اتضاف، وظهر للمشتركين'); show('materials', key); };
   const upload = async (kind, f) => {
     const st = main.querySelector('[data-st=' + kind + ']');
-    try { const r = await driveUpload(f, (p) => { st.textContent = 'بيترفع ' + p + '%'; }); await addItem(kind, f.name.replace(/\.[^.]+$/, ''), r.url); }
-    catch (e) { st.textContent = ''; fail(e); }
+    if (kind === 'recs' && !driveReady) { toast('دوس "اربط جوجل درايف" الأول'); return; }
+    try {
+      const prog = (p) => { st.textContent = 'بيترفع ' + p + '%'; };
+      const r = kind === 'files' ? await appUpload(f, { course: key }, prog) : await driveUpload(f, prog);
+      await addItem(kind, f.name.replace(/\.[^.]+$/, ''), r.url);
+    } catch (e) { st.textContent = ''; fail(e); }
   };
+  if ($('#m_drive')) $('#m_drive').onclick = (e) => connectDrive(e.currentTarget);
   main.querySelectorAll('[data-in]').forEach((i) => i.onchange = (e) => { const f = e.target.files[0]; if (f) upload(i.dataset.in, f); });
   main.querySelectorAll('[data-drop]').forEach((d) => {
     d.ondragover = (e) => { e.preventDefault(); d.style.background = '#E7EFE9'; };
@@ -355,6 +364,28 @@ V.materials = async (keyArg) => {
   main.querySelectorAll('[data-addln]').forEach((b) => b.onclick = () => { const k = b.dataset.addln; const url = main.querySelector('[data-ln=' + k + ']').value.trim(); const t = main.querySelector('[data-lt=' + k + ']').value.trim() || (k === 'files' ? 'ملف' : 'تسجيل'); if (!/^https?:\/\//.test(url)) { toast('الصق لينك صحيح'); return; } addItem(k, t, url).catch(fail); });
   main.querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => { const [k, i] = b.dataset.del.split(':'); (k === 'files' ? F.files : R.items).splice(Number(i), 1); try { await persist(k); show('materials', key); } catch (e) { fail(e); } });
 };
+
+// رفع ملف جوه البرنامج نفسه (لحد 10 ميجا)، والمتدرب بينزّله على طول
+const MAX_APP = 10 * 1024 * 1024;
+async function appUpload(file, meta, onProgress) {
+  if (file.size > MAX_APP) throw new Error('الملف أكبر من 10 ميجا. صغّره أو حطه لينك');
+  const fid = 'f' + Date.now().toString(36) + uid6();
+  const buf = new Uint8Array(await file.arrayBuffer());
+  const CH = 900 * 1024, n = Math.max(1, Math.ceil(buf.length / CH));
+  await fs.setDoc(fs.doc(db, 'files', fid), { name: file.name, type: file.type || '', size: file.size, chunks: n, free: false, ...meta, createdAt: fs.serverTimestamp() });
+  for (let i = 0; i < n; i++) {
+    await fs.setDoc(fs.doc(db, 'files', fid, 'chunks', String(i).padStart(3, '0')), { d: fs.Bytes.fromUint8Array(buf.subarray(i * CH, (i + 1) * CH)) });
+    onProgress(Math.round((i + 1) / n * 100));
+  }
+  return { fid, url: 'app:' + fid };
+}
+
+// ربط درايف (للفيديوهات): لازم يتعمل من ضغطة زرار مباشرة عشان المتصفح مايمنعش النافذة
+let driveReady = false;
+async function connectDrive(btn) {
+  try { await driveToken(); driveReady = true; if (btn) { btn.textContent = 'درايف مربوط ✓'; btn.disabled = true; } toast('درايف اتربط'); }
+  catch (e) { fail(e); }
+}
 
 // رفع ملف على جوجل درايف بتاع المركز، والملف بيتعمل "أي حد معاه اللينك يقدر يشوفه"
 async function driveFolder(tok) {
