@@ -127,11 +127,13 @@
   }
 
   function loadUser(u) {
+    state.authKnown = true; try { if (u) localStorage.setItem('cc_acct', (u.displayName || 'م').charAt(0)); else localStorage.removeItem('cc_acct'); } catch (e) {}
     state.user = u; state.profile = null; state.score = null; state.rank = null; state.certs = null; state.payments = null; state.cfiles = {}; state.crecs = {}; state.answered = null; state.daily = undefined; state.board = undefined;
     var F = fb();
     if (!u || !F) { rerender(); return; }
     F.fs.getDoc(F.fs.doc(F.db, 'users', u.uid)).then(function (d) {
       state.profile = d.exists() ? d.data() : { name: u.displayName || '', email: u.email, _new: true };
+      try { localStorage.setItem('cc_acct', (state.profile.name || u.displayName || 'م').charAt(0)); } catch (e) {}
       if (!state.profile.phone && cur() !== 'setup') location.hash = '#/setup';
       rerender();
     }).catch(fail);
@@ -226,8 +228,9 @@
 
   S.home = function () {
     var n = unread();
-    var acct = state.user
-      ? '<a class="iconbtn" href="#/me" aria-label="حسابي" style="background:#084523;color:#F2B21B;font-weight:800">' + esc((state.profile && state.profile.name || state.user.displayName || 'م').charAt(0)) + '</a>'
+    var guess = ''; if (!state.authKnown) { try { guess = localStorage.getItem('cc_acct') || ''; } catch (e) {} }
+    var acct = (state.user || guess)
+      ? '<a class="iconbtn" href="#/me" aria-label="حسابي" style="background:#084523;color:#F2B21B;font-weight:800">' + esc(state.user ? (state.profile && state.profile.name || state.user.displayName || 'م').charAt(0) : guess) + '</a>'
       : '<a class="btn line" href="#/login" style="width:auto;height:44px;padding:0 14px;font-size:13px">دخول</a>';
     var fresh = (D.videos || []).filter(function (v) { return v.at && Date.now() - Date.parse(v.at) < 7 * 864e5; }).length;
     var stats = [
