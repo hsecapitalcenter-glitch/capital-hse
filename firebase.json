@@ -1,10 +1,17 @@
 {
-  "hosting": {
-    "public": ".",
-    "ignore": ["firebase.json", ".firebaserc", ".git/**", ".github/**", "**/node_modules/**", "firestore.rules", "README.md"],
-    "headers": [
-      { "source": "/.well-known/assetlinks.json", "headers": [{ "key": "Content-Type", "value": "application/json" }] },
-      { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
-    ]
-  }
+  "hosting": [
+    {
+      "site": "capitalcenter-hse",
+      "public": ".",
+      "ignore": ["firebase.json", ".firebaserc", ".git/**", ".github/**", "**/node_modules/**", "firestore.rules", "README.md", "old-site/**"],
+      "headers": [
+        { "source": "/.well-known/assetlinks.json", "headers": [{ "key": "Content-Type", "value": "application/json" }] },
+        { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+      ]
+    },
+    {
+      "site": "capital-center-hse",
+      "public": "old-site"
+    }
+  ]
 }
