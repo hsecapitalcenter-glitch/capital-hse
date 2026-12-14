@@ -107,6 +107,34 @@
       '<b style="font-size:16px">' + esc(msg || 'محتاج تسجّل دخول الأول') + '</b><button class="btn green" data-act="go" data-v="#/login">تسجيل الدخول بجوجل</button></div>';
   }
   function spinner() { return '<p class="mut" style="text-align:center;padding:20px">بيحمّل…</p>'; }
+  // زرار إنستا باي: يفتح تطبيق إنستا باي على طول على صفحة التحويل للمركز.
+  function ipBox(amount) {
+    var P = D.payment || {}, link = String(P.instapayLink || '').trim();
+    if (!/^https?:\/\//i.test(link)) return '';
+    var qr = '';
+    try {
+      if (window.matchMedia && window.matchMedia('(pointer: fine)').matches && window.qrcode) {
+        var q = window.qrcode(0, 'M'); q.addData(link); q.make();
+        qr = '<div style="text-align:center"><div style="display:inline-block;background:#fff;padding:8px;border-radius:12px">' + q.createSvgTag(4, 0) + '</div><div class="mut" style="font-size:12px">فاتح من اللاب؟ صوّر الكود بموبايلك</div></div>';
+      }
+    } catch (e) {}
+    return '<div class="card" style="display:flex;flex-direction:column;gap:10px;border:2px solid #084523">' +
+      '<a class="btn green" href="' + esc(link) + '" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;text-decoration:none">ادفع بإنستا باي ←</a>' +
+      '<div class="row" style="gap:8px;background:#F4EFE4;border-radius:12px;padding:8px 10px"><span class="grow" style="font-size:13px">المبلغ: <b>' + money(amount) + '</b> — اكتبه في إنستا باي</span><button class="pick" style="height:38px;padding:0 12px;font-size:12px" data-act="copy" data-v="' + esc(String(Number(amount) || 0)) + '">نسخ المبلغ</button></div>' +
+      qr + '</div>';
+  }
+  // كارت تفعيل الإشعارات على الموبايل/اللاب.
+  function pushCard(force) {
+    var sup = ('Notification' in window) && ('serviceWorker' in navigator) && ('PushManager' in window);
+    if (!sup) return force ? '<div class="card mut" style="font-size:13px;line-height:1.8">الإشعارات مش مدعومة هنا. على الآيفون: ضيف الموقع للشاشة الرئيسية الأول (زرار المشاركة ← Add to Home Screen) وافتحه من الأيقونة.</div>' : '';
+    if (Notification.permission === 'granted' && store('cc_push')) return force ? '<div class="card row" style="gap:10px;background:#E9F3EC">' + ic('bell', '#0E6B3A', 22) + '<span class="grow" style="font-size:13px;color:#0E6B3A;font-weight:700">الإشعارات شغالة على الجهاز ده ✓</span></div>' : '';
+    if (Notification.permission === 'denied') return force ? '<div class="card mut" style="font-size:13px;line-height:1.8">الإشعارات مقفولة من إعدادات المتصفح. افتحها من إعدادات الموقع عشان يوصلك كل جديد.</div>' : '';
+    if (!force && store('cc_push_later') && Date.now() - Number(store('cc_push_later')) < 7 * 864e5) return '';
+    return '<div class="card row" style="gap:10px;background:#E9F3EC;border:1.5px solid #0E6B3A">' + ic('bell', '#084523', 26) +
+      '<div class="grow"><b style="font-size:14px;color:#084523">فعّل الإشعارات</b><div class="mut" style="font-size:12px">يوصلك كل جديد على موبايلك زي واتساب</div></div>' +
+      '<button class="pick" style="height:38px;padding:0 12px;font-size:12px;background:#084523;color:#fff" data-act="pushon">تفعيل</button>' +
+      (force ? '' : '<button class="pick" style="height:38px;padding:0 10px;font-size:12px" data-act="pushlater">بعدين</button>') + '</div>';
+  }
   function unread() {
     var seen = Number(store('cc_notif_seen') || 0);
     return state.notifs.filter(function (n) { return n.ts > seen; }).length;
@@ -131,6 +159,7 @@
     state.user = u; state.profile = null; state.score = null; state.rank = null; state.certs = null; state.payments = null; state.cfiles = {}; state.crecs = {}; state.answered = null; state.daily = undefined; state.board = undefined;
     var F = fb();
     if (!u || !F) { rerender(); return; }
+    try { if (F.enablePush && ('Notification' in window) && Notification.permission === 'granted') F.enablePush(u.uid, false); } catch (e) {}
     F.fs.getDoc(F.fs.doc(F.db, 'users', u.uid)).then(function (d) {
       state.profile = d.exists() ? d.data() : { name: u.displayName || '', email: u.email, _new: true };
       try { localStorage.setItem('cc_acct', (state.profile.name || u.displayName || 'م').charAt(0)); } catch (e) {}
@@ -246,7 +275,7 @@
       '<section class="hero"><div class="en">CAPITAL CENTER OF HSE</div><div class="sub">Training &amp; Consulting Company</div>' +
       '<p>مركز تدريب في السلامة والصحة المهنية منذ 2018 — كورسات، تقييمات، ملفات تعليمية واستشارات.</p>' +
       '<div class="row" style="gap:8px"><button class="btn gold" data-act="wa">اسأل على واتساب</button><button class="btn ghost" data-act="platform">ابدأ التقييم</button></div></section>' +
-      '<a class="card row" href="#/daily" style="background:#FFF7E0;border:1.5px solid #E3B341">' + ic('q', '#7A5600', 30) + '<div class="grow"><b style="font-size:15px;color:#7A5600">سؤال اليوم</b><div class="mut">جاوب واكسب نقط وادخل ترتيب الشهر</div></div></a>' +
+      pushCard() + '<a class="card row" href="#/daily" style="background:#FFF7E0;border:1.5px solid #E3B341">' + ic('q', '#7A5600', 30) + '<div class="grow"><b style="font-size:15px;color:#7A5600">سؤال اليوم</b><div class="mut">جاوب واكسب نقط وادخل ترتيب الشهر</div></div></a>' +
       '<div class="grid3" style="gap:8px">' + stats.map(function (s) { return '<div class="stat"><b>' + esc(s[0]) + '</b><span>' + esc(s[1]) + '</span></div>'; }).join('') + '</div>' +
       '<h2>وصول سريع</h2><div class="grid2">' +
       '<a class="tile" href="#/courses">' + ic('book', '#084523', 26) + '<b>الكورسات</b><span>اشترك في الدفعة الجاية</span></a>' +
@@ -361,13 +390,13 @@
     }
     var item = courseItem(key, mode);
     var P = D.payment || {}, methods = [];
-    if (P.instapay) methods.push(['إنستاباي', P.instapay]);
+    if (P.instapay || P.instapayLink) methods.push(['إنستاباي', P.instapay || P.instapayLink]);
     if (P.vodafone) methods.push(['فودافون كاش', P.vodafone]);
     if (methods.length && !methods.some(function (m) { return m[0] === state.method; })) state.method = methods[0][0];
     return header(mode === 'inst' ? 'دفع القسط' : 'الاشتراك في الكورس') + stepper(2) + banner +
       '<div class="card" style="padding:6px 14px;font-size:14px"><div class="row" style="justify-content:space-between;padding:9px 0;border-bottom:1px solid #EEE8DC"><span>الدفع</span><b>' + (item.plan === 'inst' ? 'القسط ' + item.inst + ' من ' + item.of : 'كامل') + '</b></div>' +
       '<div class="row" style="justify-content:space-between;padding:9px 0;font-size:16px"><b style="color:#084523">المطلوب تحويله</b><b style="color:#084523">' + money(item.price) + '</b></div></div>' +
-      '<div class="card" style="display:flex;flex-direction:column;gap:8px"><b style="font-size:14px;color:#084523">حوّل المبلغ على</b>' +
+      ipBox(item.price) + '<div class="card" style="display:flex;flex-direction:column;gap:8px"><b style="font-size:14px;color:#084523">حوّل المبلغ على</b>' +
       (methods.length ? methods.map(function (m) {
         return '<div class="row" style="gap:8px;background:#F4EFE4;border-radius:12px;padding:8px 10px"><span class="grow" style="font-size:13px"><b>' + m[0] + ':</b> <bdi dir="ltr">' + esc(m[1]) + '</bdi></span><button class="pick" style="height:38px;padding:0 12px;font-size:12px" data-act="copy" data-v="' + esc(m[1]) + '">نسخ</button></div>';
       }).join('') + '<div class="seg">' + methods.map(function (m) { return '<button data-act="method" data-v="' + m[0] + '" class="' + (state.method === m[0] ? 'on' : '') + '">حوّلت بـ ' + m[0] + '</button>'; }).join('') + '</div>'
@@ -583,11 +612,11 @@
     if (!state.user) return top + list + needLogin('سجّل دخول عشان تكمّل الدفع');
     if (!state.profile) return top + list + spinner();
     var P = D.payment || {}, methods = [];
-    if (P.instapay) methods.push(['إنستاباي', P.instapay]);
+    if (P.instapay || P.instapayLink) methods.push(['إنستاباي', P.instapay || P.instapayLink]);
     if (P.vodafone) methods.push(['فودافون كاش', P.vodafone]);
     if (methods.length && !methods.some(function (m) { return m[0] === state.method; })) state.method = methods[0][0];
     return top + list +
-      '<div class="card" style="display:flex;flex-direction:column;gap:8px"><b style="font-size:14px;color:#084523">1. حوّل ' + money(total) + ' على واحد منهم</b>' +
+      ipBox(total) + '<div class="card" style="display:flex;flex-direction:column;gap:8px"><b style="font-size:14px;color:#084523">1. حوّل ' + money(total) + ' على واحد منهم</b>' +
       (methods.length ? methods.map(function (m) {
         return '<div class="row" style="gap:8px;background:#F4EFE4;border-radius:12px;padding:8px 10px"><span class="grow" style="font-size:13px"><b>' + m[0] + ':</b> <bdi dir="ltr">' + esc(m[1]) + '</bdi></span><button class="pick" style="height:38px;padding:0 12px;font-size:12px" data-act="copy" data-v="' + esc(m[1]) + '">نسخ</button></div>';
       }).join('') + '<div class="seg">' + methods.map(function (m) { return '<button data-act="method" data-v="' + m[0] + '" class="' + (state.method === m[0] ? 'on' : '') + '">حوّلت بـ ' + m[0] + '</button>'; }).join('') + '</div>'
@@ -697,7 +726,7 @@
   S.notifs = function () {
     var list = state.notifs.length ? state.notifs : D.notifications.map(function (n) { return { t: n.t, ts: 0 }; });
     setTimeout(function () { store('cc_notif_seen', String(Date.now())); }, 500);
-    return header('الإشعارات') + list.map(function (n) {
+    return header('الإشعارات') + pushCard(true) + list.map(function (n) {
       var d = n.ts ? new Date(n.ts).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' }) : '';
       return '<div class="card row" style="gap:10px;align-items:flex-start">' + ic('bell', '#084523', 20) + '<div class="grow"><div style="font-size:14px;line-height:1.7">' + esc(n.t) + '</div>' + (d ? '<div class="mut" style="font-size:11px">' + d + '</div>' : '') + '</div></div>';
     }).join('');
@@ -781,7 +810,7 @@
     var gain = correct ? 10 : 0;
     var next = { name: (state.profile && state.profile.name) || state.user.displayName || 'متدرب', points: (sc.points || 0) + gain, streak: sc.lastDate === yesterday() ? (sc.streak || 0) + 1 : 1, lastDate: date };
     var b = F.fs.writeBatch(F.db);
-    b.set(F.fs.doc(F.db, 'answers', state.user.uid + '_' + date), { uid: state.user.uid, date: date, choice: i, correct: correct });
+    b.set(F.fs.doc(F.db, 'answers', state.user.uid + '_' + date), { uid: state.user.uid, date: date, choice: i, correct: correct, at: F.fs.serverTimestamp() });
     b.set(F.fs.doc(F.db, 'scores', state.user.uid), next);
     b.commit().then(function () {
       state.answered = { date: date, choice: i, correct: correct }; state.score = next; state.board = undefined; state.daily = q;
@@ -852,6 +881,15 @@
     else if (act === 'set') { state[el.getAttribute('data-k')] = Number(v); rerender(); }
     else if (act === 'method') { state.method = v; document.querySelectorAll('[data-act=method]').forEach(function (b) { b.classList.toggle('on', b === el); }); }
     else if (act === 'mode') { state.mode = v; document.querySelectorAll('[data-act=mode]').forEach(function (b) { b.classList.toggle('on', b === el); }); }
+    else if (act === 'pushon') {
+      var FP = fb();
+      if (!FP || !FP.enablePush) { toast('استنى ثانية وجرّب تاني'); return; }
+      FP.enablePush(state.user && state.user.uid, true).then(function (r) {
+        toast(r === 'granted' ? 'تمام، الإشعارات اتفعّلت ✓' : r === 'denied' ? 'الإشعارات اترفضت من المتصفح' : r === 'unsupported' ? 'الجهاز ده مش بيدعم الإشعارات' : 'حصلت مشكلة، جرّب تاني');
+        rerender();
+      });
+    }
+    else if (act === 'pushlater') { store('cc_push_later', String(Date.now())); rerender(); }
     else if (act === 'copy') { (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(function () { toast('اتنسخ'); }).catch(function () { toast(v); }); }
     else if (act === 'signin') {
       if (!fb()) { toast('محتاج إنترنت عشان تسجّل دخول'); return; }
