@@ -52,11 +52,29 @@ export async function driveToken() {
   return driveTok;
 }
 export function signOut() { return fbSignOut(auth); }
+// الإشعارات على الموبايل/اللاب (Web Push)
+export const VAPID_KEY = 'BHLnrMWlIsIWU0tNoB9HbH7PDMEnReAekT7gzJxQrrwexR3Yqr8rVX4VnoVcD3wkHQT82EhafjFfJ1UHTshS53I';
+export async function enablePush(uid, ask) {
+  try {
+    if (!('serviceWorker' in navigator) || !('Notification' in window) || !VAPID_KEY || VAPID_KEY.indexOf('__') === 0) return 'unsupported';
+    const m = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js');
+    if (!(await m.isSupported())) return 'unsupported';
+    let perm = Notification.permission;
+    if (perm === 'default' && ask) perm = await Notification.requestPermission();
+    if (perm !== 'granted') return perm;
+    const reg = await navigator.serviceWorker.ready;
+    const token = await m.getToken(m.getMessaging(app), { vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+    if (!token) return 'error';
+    await setDoc(doc(db, 'pushTokens', token), { uid: uid || '', ua: navigator.userAgent.slice(0, 120), updatedAt: serverTimestamp() });
+    try { localStorage.setItem('cc_push', '1'); } catch (e) {}
+    return 'granted';
+  } catch (e) { console.warn('push', e); return 'error'; }
+}
 export function isAdmin(u) { return !!u && u.email === ADMIN_EMAIL && u.emailVerified; }
 
 getRedirectResult(auth).catch(() => {});
 
-window.FB = { auth, db, fs, signIn, signOut, isAdmin, ADMIN_EMAIL, apiKey: firebaseConfig.apiKey, user: null, ready: false };
+window.FB = { auth, db, fs, signIn, signOut, isAdmin, enablePush, ADMIN_EMAIL, apiKey: firebaseConfig.apiKey, user: null, ready: false };
 onAuthStateChanged(auth, (u) => {
   window.FB.user = u;
   window.FB.ready = true;
