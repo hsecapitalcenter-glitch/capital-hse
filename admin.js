@@ -140,6 +140,7 @@ async function decide(id, ok, btn) {
     const items = p.items || [{ svc: p.service, id: '*' }];
     const b = ok ? await grant(p.uid, items) : fs.writeBatch(db);
     b.update(fs.doc(db, 'payments', id), { status: ok ? 'approved' : 'rejected', decidedAt: fs.serverTimestamp() });
+    b.set(fs.doc(fs.collection(db, 'outbox')), { to: p.uid, title: ok ? 'طلبك اتفعّل ✅' : 'طلب الدفع اترفض', body: ok ? 'اتفعّل اللي طلبته في Capital Center HSE. افتح التطبيق وابدأ.' : 'راجع التحويل أو كلمنا على واتساب.', url: 'https://capitalcenter-hse.web.app/#/me', status: 'pending', createdAt: fs.serverTimestamp() });
     await b.commit();
     toast(ok ? 'اتفعّل كل اللي في الطلب لـ ' + p.name : 'اترفض الطلب');
     show('payments');
@@ -468,7 +469,7 @@ V.daily = async () => {
     [0, 1, 2, 3].map((i) => '<div class="row"><input type="radio" name="d_ok" value="' + i + '" ' + (i === 0 ? 'checked' : '') + ' aria-label="الإجابة الصح هي الاختيار ' + (i + 1) + '" style="width:20px;min-height:20px;accent-color:#084523"><input class="grow" id="d_o' + i + '" placeholder="الاختيار ' + (i + 1) + (i > 1 ? ' (اختياري)' : '') + '"></div>').join('') +
     '<p class="mut">علّم الدايرة اللي جنب الإجابة الصح.</p><label>توضيح الإجابة (بيظهر بعد ما يجاوب)<textarea id="d_ex"></textarea></label>' +
     '<button class="btn green" id="d_save">حفظ السؤال</button></div>' +
-    '<h2>الأسئلة (' + list.length + ')</h2>' + list.map((q) => '<div class="card"><div class="row"><b class="grow">' + esc(q.date) + (q.date === today() ? ' <span class="badge">النهارده</span>' : '') + '</b><button class="btn red" data-del="' + q.date + '">حذف</button></div><div>' + esc(q.q) + '</div><div class="mut">الإجابة: ' + esc((q.options || [])[q.correct]) + '</div></div>').join('');
+    '<div class="card" id="ans"></div><h2>الأسئلة (' + list.length + ')</h2>' + list.map((q) => '<div class="card"><div class="row"><b class="grow">' + esc(q.date) + (q.date === today() ? ' <span class="badge">النهارده</span>' : '') + '</b><button class="btn red" data-del="' + q.date + '">حذف</button></div><div>' + esc(q.q) + '</div><div class="mut">الإجابة: ' + esc((q.options || [])[q.correct]) + '</div></div>').join('');
   $('#d_save').onclick = async () => {
     const q = $('#d_q').value.trim();
     const raw = [0, 1, 2, 3].map((i) => $('#d_o' + i).value.trim());
@@ -480,15 +481,46 @@ V.daily = async () => {
     try { await fs.setDoc(fs.doc(db, 'daily', $('#d_date').value), { q, options, correct, explain: $('#d_ex').value.trim() }); toast('اتحفظ'); show('daily'); } catch (e) { fail(e); }
   };
   main.querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => { try { await fs.deleteDoc(fs.doc(db, 'daily', b.dataset.del)); show('daily'); } catch (e) { fail(e); } });
+  // مين جاوب على السؤال وصح ولا غلط
+  const drawAns = async (day) => {
+    const box = $('#ans'); if (!box) return;
+    box.innerHTML = '<p class="mut">بيحمّل الإجابات…</p>';
+    try {
+      if (!users.length) await loadUsers();
+      const q = list.find((x) => x.date === day);
+      const as = (await fs.getDocs(fs.query(fs.collection(db, 'answers'), fs.where('date', '==', day)))).docs.map((d) => d.data());
+      const um = {}; users.forEach((u) => { um[u.uid] = u; });
+      as.sort((a, b) => ((a.at && a.at.seconds) || 0) - ((b.at && b.at.seconds) || 0));
+      const ok = as.filter((a) => a.correct).length;
+      const tm = (a) => (a.at && a.at.seconds ? new Date(a.at.seconds * 1000).toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' }) : '');
+      const opt = (a) => (q && q.options ? (q.options[a.choice] ?? '') : 'اختيار ' + (num(a.choice) + 1));
+      const dates = list.map((x) => x.date); if (!dates.includes(day)) dates.unshift(day);
+      box.innerHTML = '<div class="row"><h2 class="grow" style="margin:0">مين جاوب</h2><select id="a_day" aria-label="اختار اليوم">' + dates.map((d) => '<option' + (d === day ? ' selected' : '') + '>' + esc(d) + '</option>').join('') + '</select></div>' +
+        (q ? '<div class="mut">' + esc(q.q) + '</div>' : '') +
+        '<div class="row" style="gap:8px;flex-wrap:wrap"><span class="badge">جاوب: ' + as.length + '</span><span class="badge" style="background:#E3F1E7;color:#0E6B3A">✓ صح: ' + ok + '</span><span class="badge" style="background:#FBE6E3;color:#B3261E">✗ غلط: ' + (as.length - ok) + '</span>' + (as.length ? '<button class="btn line" id="a_csv">تنزيل Excel (CSV)</button>' : '') + '</div>' +
+        (as.length
+          ? '<div class="scroll"><table class="tbl"><thead><tr><th scope="col">الاسم</th><th scope="col">الموبايل</th><th scope="col">إجابته</th><th scope="col">النتيجة</th><th scope="col">الساعة</th></tr></thead><tbody>' +
+            as.map((a) => { const u = um[a.uid] || {}; return '<tr><th scope="row" style="color:#1B1B1B">' + esc(u.name || '—') + '</th><td dir="ltr" style="text-align:right">' + esc(u.phone || '') + '</td><td>' + esc(opt(a)) + '</td><td>' + (a.correct ? '<span style="color:#0E6B3A;font-weight:800">✓ صح</span>' : '<span style="color:#B3261E;font-weight:800">✗ غلط</span>') + '</td><td>' + esc(tm(a)) + '</td></tr>'; }).join('') + '</tbody></table></div>'
+          : '<p class="mut">لسه محدش جاوب على سؤال اليوم ده.</p>');
+      $('#a_day').onchange = (e) => drawAns(e.target.value);
+      if ($('#a_csv')) $('#a_csv').onclick = () => {
+        const head = ['الاسم', 'الموبايل', 'الإيميل', 'إجابته', 'النتيجة', 'الساعة'];
+        const rows = as.map((a) => { const u = um[a.uid] || {}; return [u.name, u.phone, u.email, opt(a), a.correct ? 'صح' : 'غلط', tm(a)]; });
+        const csv = '\ufeff' + [head, ...rows].map((r) => r.map((x) => '"' + String(x ?? '').replace(/"/g, '""') + '"').join(',')).join('\n');
+        const l = document.createElement('a'); l.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); l.download = 'daily-answers-' + day + '.csv'; l.click();
+      };
+    } catch (e) { console.error(e); box.innerHTML = '<p class="mut">مقدرتش أجيب الإجابات. اتأكد إن قواعد الحماية الجديدة اتنشرت.</p>'; }
+  };
+  drawAns(today());
 };
 
 // ---------- الإشعارات ----------
 V.notifs = async () => {
   const qs = await fs.getDocs(fs.query(fs.collection(db, 'notifications'), fs.orderBy('createdAt', 'desc'), fs.limit(50)));
   main.innerHTML = '<h1>الإشعارات</h1><div class="card"><label>إشعار جديد لكل المستخدمين<textarea id="n_t" placeholder="مثال: دفعة جديدة من كورس Risk Assessment يوم ..."></textarea></label><button class="btn gold" id="n_send">إرسال</button>' +
-    '<span class="mut">الإشعار بيظهر في جرس التطبيق عند الكل أول ما يفتحوا التطبيق.</span></div>' +
+    '<span class="mut">الإشعار بيظهر في جرس التطبيق، وبيوصل كإشعار على موبايل/لاب كل اللي مفعّلين الإشعارات خلال دقايق.</span></div>' +
     qs.docs.map((d) => '<div class="card"><div class="row"><span class="grow">' + esc(d.data().t) + '</span><button class="btn red" data-del="' + d.id + '">حذف</button></div><span class="mut">' + (d.data().createdAt ? new Date(d.data().createdAt.seconds * 1000).toLocaleString('ar-EG') : '') + '</span></div>').join('');
-  $('#n_send').onclick = async () => { const t = $('#n_t').value.trim(); if (!t) return; try { await fs.addDoc(fs.collection(db, 'notifications'), { t, createdAt: fs.serverTimestamp() }); toast('اتبعت'); show('notifs'); } catch (e) { fail(e); } };
+  $('#n_send').onclick = async () => { const t = $('#n_t').value.trim(); if (!t) return; try { await fs.addDoc(fs.collection(db, 'notifications'), { t, createdAt: fs.serverTimestamp() }); await fs.addDoc(fs.collection(db, 'outbox'), { to: 'all', title: 'Capital Center HSE', body: t, url: 'https://capitalcenter-hse.web.app/#/notifs', status: 'pending', createdAt: fs.serverTimestamp() }); toast('اتبعت'); show('notifs'); } catch (e) { fail(e); } };
   main.querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => { try { await fs.deleteDoc(fs.doc(db, 'notifications', b.dataset.del)); show('notifs'); } catch (e) { fail(e); } });
 };
 
@@ -496,13 +528,13 @@ V.notifs = async () => {
 V.contact = async () => {
   const P = C.payment || {};
   main.innerHTML = '<h1>التواصل والدفع والمدربين</h1>' +
-    '<div class="card"><h2>بيانات التحويل</h2><div class="grid"><label>عنوان إنستاباي<input id="p_ip" dir="ltr" value="' + esc(P.instapay) + '" placeholder="name@instapay"></label><label>رقم فودافون كاش<input id="p_vf" dir="ltr" value="' + esc(P.vodafone) + '" placeholder="01xxxxxxxxx"></label></div><label>ملحوظة تحت زرار الدفع<input id="p_note" value="' + esc(P.note) + '"></label></div>' +
+    '<div class="card"><h2>بيانات التحويل</h2><div class="grid"><label>عنوان إنستاباي<input id="p_ip" dir="ltr" value="' + esc(P.instapay) + '" placeholder="name@instapay"></label><label>رقم فودافون كاش<input id="p_vf" dir="ltr" value="' + esc(P.vodafone) + '" placeholder="01xxxxxxxxx"></label></div><label>لينك إنستا باي (زرار "ادفع بإنستا باي" بيفتحه على طول)<input id="p_link" dir="ltr" value="' + esc(P.instapayLink || '') + '" placeholder="https://ipn.eg/S/..."></label><label>ملحوظة تحت زرار الدفع<input id="p_note" value="' + esc(P.note) + '"></label></div>' +
     '<div class="card"><h2>التواصل</h2><div class="grid"><label>رقم الواتساب (بالصيغة الدولية من غير +)<input id="k_wa" dir="ltr" value="' + esc(C.whatsapp) + '" placeholder="201276061403"></label><label>رقم الاتصال<input id="k_ph" dir="ltr" value="' + esc(C.phone) + '"></label><label>الإيميل<input id="k_em" dir="ltr" value="' + esc(C.email) + '"></label></div>' +
     '<label>الشركاء (كل شريك في سطر)<textarea id="k_pt">' + esc((C.partners || []).join('\n')) + '</textarea></label></div>' +
     '<div class="card"><h2>المدربين (كل مدرب في سطر: الاسم | النبذة)</h2><textarea id="k_tr" style="min-height:110px">' + esc((C.trainers || []).map((t) => t.name + ' | ' + t.bio).join('\n')) + '</textarea></div>' +
     '<button class="btn green" id="save" style="height:50px">حفظ</button>';
   $('#save').onclick = async () => {
-    C.payment = { instapay: $('#p_ip').value.trim(), vodafone: $('#p_vf').value.trim(), note: $('#p_note').value.trim() };
+    C.payment = { instapay: $('#p_ip').value.trim(), vodafone: $('#p_vf').value.trim(), instapayLink: $('#p_link').value.trim(), note: $('#p_note').value.trim() };
     C.whatsapp = $('#k_wa').value.replace(/\D/g, ''); C.phone = $('#k_ph').value.trim(); C.email = $('#k_em').value.trim();
     C.partners = $('#k_pt').value.split('\n').map((s) => s.trim()).filter(Boolean);
     C.trainers = $('#k_tr').value.split('\n').map((l) => l.split('|')).filter((x) => x[0].trim()).map((x) => ({ name: x[0].trim(), bio: (x[1] || '').trim() }));
