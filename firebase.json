@@ -3,7 +3,7 @@
     {
       "site": "capitalcenter-hse",
       "public": ".",
-      "ignore": ["firebase.json", ".firebaserc", ".git/**", ".github/**", "**/node_modules/**", "firestore.rules", "README.md", "old-site/**"],
+      "ignore": ["firebase.json", ".firebaserc", ".git/**", ".github/**", "**/node_modules/**", "firestore.rules", "README.md", "old-site/**", "push/**"],
       "headers": [
         { "source": "**/*.@(html|js|css|json)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
         { "source": "/", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
