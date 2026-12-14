@@ -1,6 +1,7 @@
-// يخلّي التطبيق يشتغل من غير نت على الآيفون والأندرويد (نسخة الويب).
-// عند أي تعديل في الملفات غيّر رقم النسخة هنا عشان الموبايلات تاخد الجديد.
-const CACHE = 'capital-hse-v9';
+// يخلّي التطبيق يفتح بسرعة ويشتغل من غير نت (نسخة الويب).
+// الملفات بتفتح فوراً من النسخة المحفوظة على الموبايل، والتحديثات بتتجاب من النت في الخلفية
+// وتظهر من الفتحة اللي بعدها. لوحة التحكم دايماً بتتجاب من النت الأول.
+const CACHE = 'capital-hse-v10';
 const FILES = [
   './', './index.html', './style.css', './app.js', './data.js', './offline.html',
   './logo-full.png', './logo-full-white.png', './mark.png',
@@ -19,17 +20,27 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-// ملفات التطبيق: من النت الأول عشان التحديثات توصل، ولو مفيش نت من النسخة المحفوظة.
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
-  e.respondWith(
-    fetch(e.request)
-      .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(e.request, copy));
-        return res;
-      })
-      .catch(() => caches.match(e.request).then((r) => r || caches.match('./index.html')))
-  );
+  if (url.pathname.startsWith('/__/') || url.pathname.startsWith('/.well-known/')) return;
+
+  // لوحة التحكم: من النت الأول عشان الأدمن يشوف آخر نسخة دايماً.
+  if (/admin\.(html|js)$/.test(url.pathname)) {
+    e.respondWith(fetch(e.request).catch(() => caches.match(e.request, { ignoreSearch: true })));
+    return;
+  }
+
+  // باقي الملفات: من النسخة المحفوظة فوراً، وتحديث في الخلفية.
+  e.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const hit = await cache.match(e.request, { ignoreSearch: true });
+    const net = fetch(e.request)
+      .then((res) => { if (res && res.ok) cache.put(e.request, res.clone()); return res; })
+      .catch(() => null);
+    if (hit) { e.waitUntil(net); return hit; }
+    const res = await net;
+    if (res) return res;
+    return (await cache.match('./offline.html')) || Response.error();
+  })());
 });
