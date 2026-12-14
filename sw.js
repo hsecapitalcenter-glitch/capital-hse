@@ -1,15 +1,22 @@
 // يخلّي التطبيق يفتح بسرعة ويشتغل من غير نت (نسخة الويب).
 // الملفات بتفتح فوراً من النسخة المحفوظة على الموبايل، والتحديثات بتتجاب من النت في الخلفية
 // وتظهر من الفتحة اللي بعدها. لوحة التحكم دايماً بتتجاب من النت الأول.
-const CACHE = 'capital-hse-v10';
+const CACHE = 'capital-hse-v11';
 const FILES = [
   './', './index.html', './style.css', './app.js', './data.js', './offline.html',
   './logo-full.png', './logo-full-white.png', './mark.png',
   './apple-touch-icon.png', './icon-192.png', './icon-512.png', './manifest.json', './fb.js', './verify.html'
 ];
 
+// يجيب أحدث نسخة من السيرفر (بيتأكد بسرعة لو الملف اتغيّر من غير ما ينزّله تاني لو زي ما هو).
+const fresh = (req) => fetch(req.mode === 'navigate' ? req.url : req, { cache: 'no-cache' });
+
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(CACHE)
+      .then((c) => Promise.all(FILES.map((f) => fetch(f, { cache: 'reload' }).then((r) => r.ok && c.put(f, r)))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (e) => {
@@ -27,7 +34,7 @@ self.addEventListener('fetch', (e) => {
 
   // لوحة التحكم: من النت الأول عشان الأدمن يشوف آخر نسخة دايماً.
   if (/admin\.(html|js)$/.test(url.pathname)) {
-    e.respondWith(fetch(e.request).catch(() => caches.match(e.request, { ignoreSearch: true })));
+    e.respondWith(fresh(e.request).catch(() => caches.match(e.request, { ignoreSearch: true })));
     return;
   }
 
@@ -35,7 +42,7 @@ self.addEventListener('fetch', (e) => {
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const hit = await cache.match(e.request, { ignoreSearch: true });
-    const net = fetch(e.request)
+    const net = fresh(e.request)
       .then((res) => { if (res && res.ok) cache.put(e.request, res.clone()); return res; })
       .catch(() => null);
     if (hit) { e.waitUntil(net); return hit; }
