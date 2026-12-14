@@ -1,6 +1,6 @@
 // يخلّي التطبيق يشتغل من غير نت على الآيفون والأندرويد (نسخة الويب).
 // عند أي تعديل في الملفات غيّر رقم النسخة هنا عشان الموبايلات تاخد الجديد.
-const CACHE = 'capital-hse-v4';
+const CACHE = 'capital-hse-v9';
 const FILES = [
   './', './index.html', './style.css', './app.js', './data.js', './offline.html',
   './logo-full.png', './logo-full-white.png', './mark.png',
