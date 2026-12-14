@@ -1,13 +1,15 @@
 (function () {
   'use strict';
   var D = window.APP_DATA;
+  // آخر بيانات اتشافت: الصفحة تفتح بيها على طول بدل ما تنط لما البيانات توصل.
+  try { var CC0 = JSON.parse(localStorage.getItem('cc_content') || 'null'); if (CC0) Object.keys(CC0).forEach(function (k) { if (CC0[k] !== undefined && CC0[k] !== null && CC0[k] !== '') D[k] = CC0[k]; }); } catch (e) {}
   var screen = document.getElementById('screen');
   var tabsEl = document.getElementById('tabs');
   var state = {
     vcat: 'all', libTab: 'files', mode: 'حضوري', l: 3, s: 4, w: 5, legs: 2, a: 60, swl: 5,
     user: null, profile: null, score: null, rank: null, certs: null, payments: null,
     notifs: [], daily: undefined, answered: null, board: null, receipt: '', method: 'إنستاباي', busy: false,
-    cart: [], enStep: 1, cfilter: 'all', cfiles: {}, crecs: {}, batches: {}, selBatch: null, selPlan: 'full', yt: {}, certCount: null
+    cart: [], enStep: 1, cfilter: 'all', cfiles: {}, crecs: {}, batches: {}, selBatch: null, selPlan: 'full', yt: {}, certCount: (function () { try { var v = localStorage.getItem('cc_certcount'); return v === null ? null : Number(v); } catch (e) { return null; } })()
   };
 
   // ---------- helpers ----------
@@ -114,9 +116,9 @@
   function loadContent() {
     var F = fb(); if (!F) return;
     F.fs.getDoc(F.fs.doc(F.db, 'content', 'main')).then(function (d) {
-      if (d.exists()) { var c = d.data(); Object.keys(c).forEach(function (k) { if (c[k] !== undefined && c[k] !== null && c[k] !== '') D[k] = c[k]; }); rerender(); }
+      if (d.exists()) { var c = d.data(); var js = ''; try { js = JSON.stringify(c); } catch (e) {} var same = false; try { same = js && localStorage.getItem('cc_content') === js; if (js) localStorage.setItem('cc_content', js); } catch (e) {} Object.keys(c).forEach(function (k) { if (c[k] !== undefined && c[k] !== null && c[k] !== '') D[k] = c[k]; }); if (!same) rerender(); }
     }).catch(function (e) { console.warn('content', e); });
-    F.fs.getCountFromServer(F.fs.collection(F.db, 'certs')).then(function (c) { state.certCount = c.data().count; rerender(); }).catch(function () {});
+    F.fs.getCountFromServer(F.fs.collection(F.db, 'certs')).then(function (c) { var n = c.data().count; if (n !== state.certCount) { state.certCount = n; try { localStorage.setItem('cc_certcount', String(n)); } catch (e) {} rerender(); } }).catch(function () {});
     loadBatches();
     F.fs.getDocs(F.fs.query(F.fs.collection(F.db, 'notifications'), F.fs.orderBy('createdAt', 'desc'), F.fs.limit(20))).then(function (qs) {
       state.notifs = qs.docs.map(function (d) { var x = d.data(); return { t: x.t, ts: x.createdAt && x.createdAt.toMillis ? x.createdAt.toMillis() : 0 }; });
