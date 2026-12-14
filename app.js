@@ -107,21 +107,28 @@
       '<b style="font-size:16px">' + esc(msg || 'محتاج تسجّل دخول الأول') + '</b><button class="btn green" data-act="go" data-v="#/login">تسجيل الدخول بجوجل</button></div>';
   }
   function spinner() { return '<p class="mut" style="text-align:center;padding:20px">بيحمّل…</p>'; }
-  // زرار إنستا باي: يفتح تطبيق إنستا باي على طول على صفحة التحويل للمركز.
-  function ipBox(amount) {
-    var P = D.payment || {}, link = String(P.instapayLink || '').trim();
-    if (!/^https?:\/\//i.test(link)) return '';
+  // مربع الدفع: إنستا باي (زرار يفتح التطبيق + رقم التليفون) ومحفظة إلكترونية (الرقم + نسخ).
+  function payBox(title) {
+    var P = D.payment || {}, link = String(P.instapayLink || '').trim(), ipPhone = String(P.instapay || '').trim(), wallet = String(P.vodafone || '').trim();
+    if (!/^https?:\/\//i.test(link)) link = '';
+    if (!link && !ipPhone && !wallet) return '<div class="card"><p class="mut">بيانات التحويل لسه ما اتضافتش. اسأل على واتساب.</p></div>';
+    var row = function (label, val, method) {
+      return '<div class="row" style="gap:8px"><span class="grow" style="font-size:13px">' + label + '<bdi dir="ltr" style="font-weight:700;font-size:15px">' + esc(val) + '</bdi></span>' +
+        '<button class="pick" style="height:38px;padding:0 16px;font-size:12px" data-act="copym" data-v="' + esc(val) + '" data-m="' + method + '">نسخ</button></div>';
+    };
     var qr = '';
     try {
-      if (window.matchMedia && window.matchMedia('(pointer: fine)').matches && window.qrcode) {
+      if (link && window.matchMedia && window.matchMedia('(pointer: fine)').matches && window.qrcode) {
         var q = window.qrcode(0, 'M'); q.addData(link); q.make();
         qr = '<div style="text-align:center"><div style="display:inline-block;background:#fff;padding:8px;border-radius:12px">' + q.createSvgTag(4, 0) + '</div><div class="mut" style="font-size:12px">فاتح من اللاب؟ صوّر الكود بموبايلك</div></div>';
       }
     } catch (e) {}
-    return '<div class="card" style="display:flex;flex-direction:column;gap:10px;border:2px solid #084523">' +
-      '<a class="btn green" href="' + esc(link) + '" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;text-decoration:none">ادفع بإنستا باي ←</a>' +
-      '<div class="row" style="gap:8px;background:#F4EFE4;border-radius:12px;padding:8px 10px"><span class="grow" style="font-size:13px">المبلغ: <b>' + money(amount) + '</b> — اكتبه في إنستا باي</span><button class="pick" style="height:38px;padding:0 12px;font-size:12px" data-act="copy" data-v="' + esc(String(Number(amount) || 0)) + '">نسخ المبلغ</button></div>' +
-      qr + '</div>';
+    var box = 'background:#F4EFE4;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px';
+    var ip = (link || ipPhone) ? '<div style="' + box + '"><b style="font-size:14px">إنستا باي</b>' +
+      (link ? '<a class="btn green" data-act="ipgo" href="' + esc(link) + '" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;text-decoration:none">ادفع بإنستا باي ←</a>' : '') +
+      (ipPhone ? row('رقم التليفون: ', ipPhone, 'إنستاباي') : '') + qr + '</div>' : '';
+    var wl = wallet ? '<div style="' + box + '"><b style="font-size:14px">محفظة إلكترونية</b>' + row('', wallet, 'محفظة إلكترونية') + '</div>' : '';
+    return '<div class="card" style="display:flex;flex-direction:column;gap:10px"><b style="font-size:14px;color:#084523">' + title + '</b>' + ip + wl + '</div>';
   }
   // كارت تفعيل الإشعارات على الموبايل/اللاب.
   function pushCard(force) {
@@ -391,16 +398,12 @@
     var item = courseItem(key, mode);
     var P = D.payment || {}, methods = [];
     if (P.instapay || P.instapayLink) methods.push(['إنستاباي', P.instapay || P.instapayLink]);
-    if (P.vodafone) methods.push(['فودافون كاش', P.vodafone]);
+    if (P.vodafone) methods.push(['محفظة إلكترونية', P.vodafone]);
     if (methods.length && !methods.some(function (m) { return m[0] === state.method; })) state.method = methods[0][0];
     return header(mode === 'inst' ? 'دفع القسط' : 'الاشتراك في الكورس') + stepper(2) + banner +
       '<div class="card" style="padding:6px 14px;font-size:14px"><div class="row" style="justify-content:space-between;padding:9px 0;border-bottom:1px solid #EEE8DC"><span>الدفع</span><b>' + (item.plan === 'inst' ? 'القسط ' + item.inst + ' من ' + item.of : 'كامل') + '</b></div>' +
       '<div class="row" style="justify-content:space-between;padding:9px 0;font-size:16px"><b style="color:#084523">المطلوب تحويله</b><b style="color:#084523">' + money(item.price) + '</b></div></div>' +
-      ipBox(item.price) + '<div class="card" style="display:flex;flex-direction:column;gap:8px"><b style="font-size:14px;color:#084523">حوّل المبلغ على</b>' +
-      (methods.length ? methods.map(function (m) {
-        return '<div class="row" style="gap:8px;background:#F4EFE4;border-radius:12px;padding:8px 10px"><span class="grow" style="font-size:13px"><b>' + m[0] + ':</b> <bdi dir="ltr">' + esc(m[1]) + '</bdi></span><button class="pick" style="height:38px;padding:0 12px;font-size:12px" data-act="copy" data-v="' + esc(m[1]) + '">نسخ</button></div>';
-      }).join('') + '<div class="seg">' + methods.map(function (m) { return '<button data-act="method" data-v="' + m[0] + '" class="' + (state.method === m[0] ? 'on' : '') + '">حوّلت بـ ' + m[0] + '</button>'; }).join('') + '</div>'
-        : '<p class="mut">بيانات التحويل لسه ما اتضافتش. اسأل على واتساب.</p>') + '</div>' +
+      payBox('حوّل ' + money(item.price) + ' على واحد منهم') +
       '<div class="card" style="display:flex;flex-direction:column;gap:8px"><b style="font-size:14px;color:#084523">ارفع صورة التحويل</b>' +
       '<label style="border:2px dashed #B9B09B;background:#FBF8F1;border-radius:12px;min-height:92px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#5A645D;cursor:pointer;overflow:hidden">' +
       (state.receipt ? '<img src="' + state.receipt + '" alt="صورة التحويل" style="max-height:160px;max-width:100%">' : '<span style="font-size:13px;font-weight:700">اختار صورة من الموبايل</span>') +
@@ -613,14 +616,10 @@
     if (!state.profile) return top + list + spinner();
     var P = D.payment || {}, methods = [];
     if (P.instapay || P.instapayLink) methods.push(['إنستاباي', P.instapay || P.instapayLink]);
-    if (P.vodafone) methods.push(['فودافون كاش', P.vodafone]);
+    if (P.vodafone) methods.push(['محفظة إلكترونية', P.vodafone]);
     if (methods.length && !methods.some(function (m) { return m[0] === state.method; })) state.method = methods[0][0];
     return top + list +
-      ipBox(total) + '<div class="card" style="display:flex;flex-direction:column;gap:8px"><b style="font-size:14px;color:#084523">1. حوّل ' + money(total) + ' على واحد منهم</b>' +
-      (methods.length ? methods.map(function (m) {
-        return '<div class="row" style="gap:8px;background:#F4EFE4;border-radius:12px;padding:8px 10px"><span class="grow" style="font-size:13px"><b>' + m[0] + ':</b> <bdi dir="ltr">' + esc(m[1]) + '</bdi></span><button class="pick" style="height:38px;padding:0 12px;font-size:12px" data-act="copy" data-v="' + esc(m[1]) + '">نسخ</button></div>';
-      }).join('') + '<div class="seg">' + methods.map(function (m) { return '<button data-act="method" data-v="' + m[0] + '" class="' + (state.method === m[0] ? 'on' : '') + '">حوّلت بـ ' + m[0] + '</button>'; }).join('') + '</div>'
-        : '<p class="mut">بيانات التحويل لسه ما اتضافتش. اسأل على واتساب.</p>') + '</div>' +
+      payBox('1. حوّل ' + money(total) + ' على واحد منهم') +
       '<div class="card" style="display:flex;flex-direction:column;gap:8px"><b style="font-size:14px;color:#084523">2. ارفع صورة التحويل</b>' +
       '<label style="border:2px dashed #B9B09B;background:#FBF8F1;border-radius:12px;min-height:92px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#5A645D;cursor:pointer;overflow:hidden">' +
       (state.receipt ? '<img src="' + state.receipt + '" alt="صورة التحويل" style="max-height:160px;max-width:100%">' : '<span style="font-size:13px;font-weight:700">اختار صورة من الموبايل</span>') +
@@ -881,6 +880,8 @@
     else if (act === 'set') { state[el.getAttribute('data-k')] = Number(v); rerender(); }
     else if (act === 'method') { state.method = v; document.querySelectorAll('[data-act=method]').forEach(function (b) { b.classList.toggle('on', b === el); }); }
     else if (act === 'mode') { state.mode = v; document.querySelectorAll('[data-act=mode]').forEach(function (b) { b.classList.toggle('on', b === el); }); }
+    else if (act === 'ipgo') { state.method = 'إنستاباي'; }
+    else if (act === 'copym') { state.method = el.getAttribute('data-m') || state.method; (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(function () { toast('اتنسخ'); }).catch(function () { toast(v); }); }
     else if (act === 'pushon') {
       var FP = fb();
       if (!FP || !FP.enablePush) { toast('استنى ثانية وجرّب تاني'); return; }
