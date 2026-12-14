@@ -104,5 +104,5 @@ window.APP_DATA = {
   payment: { instapay: '', vodafone: '', note: 'التفعيل بيتم من المركز بعد التأكد من التحويل.' },
 
   // لينك صفحة التحقق من الشهادات
-  verifyBase: 'https://capital-center-hse.web.app/verify.html'
+  verifyBase: 'https://capitalcenter-hse.web.app/verify.html'
 };
