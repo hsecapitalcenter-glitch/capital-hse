@@ -152,10 +152,10 @@ V.users = async () => {
   await loadUsers();
   const draw = (q) => {
     const list = users.filter((u) => !q || [u.name, u.email, u.phone, u.company].join(' ').toLowerCase().includes(q.toLowerCase()));
-    $('#ulist').innerHTML = '<table class="tbl"><thead><tr><th scope="col">الاسم</th><th scope="col">الموبايل</th><th scope="col">الإيميل</th><th scope="col">الرقم القومي</th><th scope="col">الوظيفة / المحافظة</th><th scope="col">المفعّل له</th><th scope="col">إجراء</th></tr></thead><tbody>' +
+    $('#ulist').innerHTML = '<table class="tbl"><thead><tr><th scope="col">الاسم</th><th scope="col">الموبايل</th><th scope="col">الإيميل</th><th scope="col">الرقم القومي</th><th scope="col">الوظيفة / المحافظة</th><th scope="col">المفعّل له</th><th scope="col">آخر دخول</th><th scope="col">إجراء</th></tr></thead><tbody>' +
       list.map((u) => {
         const n = Object.keys(u.purchases || {}).filter((k) => u.purchases[k]).length;
-        return '<tr><th scope="row" style="color:#1B1B1B">' + esc(u.name) + '<div class="mut">' + esc(u.company || '') + '</div></th><td dir="ltr" style="text-align:right">' + esc(u.phone) + '</td><td dir="ltr" style="text-align:right">' + esc(u.email) + '</td><td dir="ltr" style="text-align:right">' + esc(u.nationalId || '') + '</td><td>' + esc([u.job, u.gov].filter(Boolean).join(' / ')) + '</td><td>' + n + ' عنصر</td><td><button class="btn line" data-u="' + u.uid + '">تفعيل / إدارة</button></td></tr>';
+        return '<tr><th scope="row" style="color:#1B1B1B">' + esc(u.name) + '<div class="mut">' + esc(u.company || '') + '</div></th><td dir="ltr" style="text-align:right">' + esc(u.phone) + '</td><td dir="ltr" style="text-align:right">' + esc(u.email) + '</td><td dir="ltr" style="text-align:right">' + esc(u.nationalId || '') + '</td><td>' + esc([u.job, u.gov].filter(Boolean).join(' / ')) + '</td><td>' + n + ' عنصر</td><td>' + esc(u.lastSeen?.seconds ? new Date(u.lastSeen.seconds * 1000).toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '—') + '</td><td><button class="btn line" data-u="' + u.uid + '">تفعيل / إدارة</button></td></tr>';
       }).join('') + '</tbody></table>';
     $('#ulist').querySelectorAll('[data-u]').forEach((b) => b.onclick = () => show('activate', b.dataset.u));
   };
@@ -163,8 +163,8 @@ V.users = async () => {
   draw('');
   $('#uq').oninput = (e) => draw(e.target.value.trim());
   $('#csv').onclick = () => {
-    const head = ['الاسم', 'الموبايل', 'الإيميل', 'الرقم القومي', 'الوظيفة', 'المحافظة', 'الشركة', 'المفعّل له'];
-    const rows = users.map((u) => [u.name, u.phone, u.email, (u.nationalId ? '="' + u.nationalId + '"' : ''), u.job, u.gov, u.company, Object.keys(u.purchases || {}).filter((k) => u.purchases[k]).map((k) => { const [s, ...r] = k.split(':'); return itemTitle(s, r.join(':')); }).join(' | ')]);
+    const head = ['الاسم', 'الموبايل', 'الإيميل', 'الرقم القومي', 'الوظيفة', 'المحافظة', 'الشركة', 'المفعّل له', 'آخر دخول'];
+    const rows = users.map((u) => [u.name, u.phone, u.email, (u.nationalId ? '="' + u.nationalId + '"' : ''), u.job, u.gov, u.company, Object.keys(u.purchases || {}).filter((k) => u.purchases[k]).map((k) => { const [s, ...r] = k.split(':'); return itemTitle(s, r.join(':')); }).join(' | '), (u.lastSeen?.seconds ? new Date(u.lastSeen.seconds * 1000).toLocaleString('ar-EG') : '')]);
     const csv = '﻿' + [head, ...rows].map((r) => r.map((x) => '"' + String(x ?? '').replace(/"/g, '""') + '"').join(',')).join('\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'Capital-HSE-subscribers.csv'; a.click();
   };
@@ -522,6 +522,126 @@ V.notifs = async () => {
     qs.docs.map((d) => '<div class="card"><div class="row"><span class="grow">' + esc(d.data().t) + '</span><button class="btn red" data-del="' + d.id + '">حذف</button></div><span class="mut">' + (d.data().createdAt ? new Date(d.data().createdAt.seconds * 1000).toLocaleString('ar-EG') : '') + '</span></div>').join('');
   $('#n_send').onclick = async () => { const t = $('#n_t').value.trim(); if (!t) return; try { await fs.addDoc(fs.collection(db, 'notifications'), { t, createdAt: fs.serverTimestamp() }); await fs.addDoc(fs.collection(db, 'outbox'), { to: 'all', title: 'Capital Center HSE', body: t, url: 'https://capitalcenter-hse.web.app/#/notifs', status: 'pending', createdAt: fs.serverTimestamp() }); toast('اتبعت'); show('notifs'); } catch (e) { fail(e); } };
   main.querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => { try { await fs.deleteDoc(fs.doc(db, 'notifications', b.dataset.del)); show('notifs'); } catch (e) { fail(e); } });
+};
+
+// ---------- الإحصائيات ----------
+const backDay = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('en-CA'); };
+const fmtAt = (t) => (t && t.seconds ? new Date(t.seconds * 1000).toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '');
+const dlCsv = (name, head, rows) => {
+  const csv = '﻿' + [head, ...rows].map((r) => r.map((x) => '"' + String(x ?? '').replace(/"/g, '""') + '"').join(',')).join('\n');
+  const l = document.createElement('a'); l.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); l.download = name; l.click();
+};
+V.stats = async () => {
+  if (!users.length) await loadUsers();
+  const um = {}; users.forEach((u) => { um[u.uid] = u; });
+  const cnt = async (q) => (await fs.getCountFromServer(q)).data().count;
+  const vis = fs.collection(db, 'visits');
+  const [cT, cW, cM, cA] = await Promise.all([
+    cnt(fs.query(vis, fs.where('date', '==', today()))), cnt(fs.query(vis, fs.where('date', '>=', backDay(6)))),
+    cnt(fs.query(vis, fs.where('date', '>=', backDay(29)))), cnt(vis)
+  ]);
+  const lib = (C.catalog?.library?.items || []).filter((x) => x && x.id);
+  const counts = await Promise.all(lib.map((it) => cnt(fs.query(fs.collection(db, 'opens'), fs.where('item', '==', it.id)))));
+  const files = lib.map((it, i) => ({ ...it, n: counts[i] })).sort((a, b) => b.n - a.n);
+  const box = (l, v) => '<div class="card" style="text-align:center;padding:14px"><div class="mut">' + l + '</div><div style="font-size:26px;font-weight:800;color:#084523">' + v.toLocaleString('en-US') + '</div></div>';
+  main.innerHTML = '<h1>الإحصائيات</h1>' +
+    '<h2 style="margin-bottom:4px">عدد الأجهزة اللي دخلت البرنامج</h2><span class="mut">كل جهاز بيتحسب مرة واحدة في اليوم</span>' +
+    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px">' + box('النهارده', cT) + box('آخر 7 أيام', cW) + box('آخر 30 يوم', cM) + box('الإجمالي', cA) + '</div>' +
+    '<div class="card" style="margin-top:6px">المسجلين بحساب: <b>' + users.length + '</b></div>' +
+    '<div class="card" id="vday"></div>' +
+    '<h2>ملفات المكتبة</h2><div class="card scroll" style="padding:0"><table class="tbl"><thead><tr><th scope="col">الملف</th><th scope="col">مرات الفتح</th><th scope="col">مين فتحه</th></tr></thead><tbody>' +
+    (files.length ? files.map((f) => '<tr><th scope="row" style="color:#1B1B1B">' + esc(f.t) + (num(f.price) ? ' <span class="badge">مدفوع</span>' : '') + '</th><td><b>' + f.n + '</b></td><td>' + (f.n ? '<button class="btn line" data-open="' + esc(f.id) + '">عرض الأسامي</button>' : '<span class="mut">—</span>') + '</td></tr><tr id="o_' + esc(f.id) + '" style="display:none"><td colspan="3"></td></tr>').join('') : '<tr><td colspan="3" class="mut">مفيش ملفات في المكتبة.</td></tr>') +
+    '</tbody></table></div>';
+  const drawDay = async (day) => {
+    const el = $('#vday'); el.innerHTML = '<p class="mut">بيحمّل…</p>';
+    const vs = (await fs.getDocs(fs.query(vis, fs.where('date', '==', day)))).docs.map((d) => d.data());
+    const named = vs.filter((v) => v.uid).sort((a, b) => (b.at?.seconds || 0) - (a.at?.seconds || 0));
+    const guests = vs.length - named.length;
+    const days = []; for (let i = 0; i < 30; i++) days.push(backDay(i));
+    el.innerHTML = '<div class="row"><h2 class="grow" style="margin:0">اللي دخلوا يوم</h2><select id="v_day" aria-label="اختار اليوم">' + days.map((d) => '<option' + (d === day ? ' selected' : '') + '>' + d + '</option>').join('') + '</select>' + (named.length ? '<button class="btn line" id="v_csv">تنزيل Excel (CSV)</button>' : '') + '</div>' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap"><span class="badge">الإجمالي: ' + vs.length + '</span><span class="badge">بحساب: ' + named.length + '</span><span class="badge" style="background:#F4EFE4;color:#5E5E5E">زوار من غير حساب: ' + guests + '</span></div>' +
+      (named.length ? '<div class="scroll"><table class="tbl"><thead><tr><th scope="col">الاسم</th><th scope="col">الموبايل</th><th scope="col">الوقت</th></tr></thead><tbody>' +
+        named.map((v) => { const u = um[v.uid] || {}; return '<tr><th scope="row" style="color:#1B1B1B">' + esc(u.name || u.email || '—') + '</th><td dir="ltr" style="text-align:right">' + esc(u.phone || '') + '</td><td>' + esc(fmtAt(v.at)) + '</td></tr>'; }).join('') + '</tbody></table></div>'
+        : '<p class="mut">محدش دخل بحساب في اليوم ده.</p>');
+    $('#v_day').onchange = (e) => drawDay(e.target.value);
+    if ($('#v_csv')) $('#v_csv').onclick = () => dlCsv('visits-' + day + '.csv', ['الاسم', 'الموبايل', 'الإيميل', 'الوقت'], named.map((v) => { const u = um[v.uid] || {}; return [u.name, u.phone, u.email, fmtAt(v.at)]; }));
+  };
+  drawDay(today());
+  main.querySelectorAll('[data-open]').forEach((b) => b.onclick = async () => {
+    const row = $('#o_' + CSS.escape(b.dataset.open)), cell = row.firstElementChild;
+    if (row.style.display !== 'none') { row.style.display = 'none'; b.textContent = 'عرض الأسامي'; return; }
+    row.style.display = ''; b.textContent = 'إخفاء'; cell.innerHTML = '<span class="mut">بيحمّل…</span>';
+    try {
+      const os = (await fs.getDocs(fs.query(fs.collection(db, 'opens'), fs.where('item', '==', b.dataset.open)))).docs.map((d) => d.data()).sort((x, y) => (y.at?.seconds || 0) - (x.at?.seconds || 0));
+      const named = os.filter((o) => o.uid), guests = os.length - named.length;
+      cell.innerHTML = '<div style="display:flex;flex-direction:column;gap:4px">' + named.map((o) => { const u = um[o.uid] || {}; return '<div class="row" style="gap:10px"><b class="grow">' + esc(u.name || u.email || '—') + '</b><span dir="ltr">' + esc(u.phone || '') + '</span><span class="mut">' + esc(fmtAt(o.at)) + '</span></div>'; }).join('') +
+        (guests ? '<div class="mut">زوار من غير حساب × ' + guests + '</div>' : '') + '</div>';
+    } catch (e) { cell.innerHTML = '<span class="mut">مقدرتش أجيب الأسامي. اتأكد إن قواعد الحماية الجديدة اتنشرت.</span>'; }
+  });
+};
+
+// ---------- المقالات ----------
+const artCover = (file) => new Promise((res, rej) => {
+  const img = new Image(); const url = URL.createObjectURL(file);
+  img.onload = () => { const max = 900, k = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.7)); };
+  img.onerror = () => rej(new Error('الصورة مش مقروءة'));
+  img.src = url;
+});
+V.articles = async (editId) => {
+  const catsRef = fs.doc(db, 'content', 'articleCats');
+  const cd = await fs.getDoc(catsRef); let cats = cd.exists() ? (cd.data().list || []) : [];
+  const qs = await fs.getDocs(fs.collection(db, 'articles'));
+  const list = qs.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+  const ed = editId ? list.find((a) => a.id === editId) || null : null;
+  let cover = ed?.cover || '';
+  main.innerHTML = '<h1>المقالات</h1>' +
+    '<div class="card"><h2 style="margin:0">الأقسام</h2><div class="row" style="gap:6px;flex-wrap:wrap" id="catlist">' + (cats.length ? cats.map((c, i) => '<span class="badge" style="font-size:13px;padding:4px 10px">' + esc(c) + ' <button style="border:0;background:none;color:#B3261E;font-weight:800;cursor:pointer" data-delcat="' + i + '" aria-label="امسح القسم ' + esc(c) + '">×</button></span>').join('') : '<span class="mut">لسه مفيش أقسام. ضيف أول قسم.</span>') + '</div>' +
+    '<div class="row"><input id="c_new" class="grow" placeholder="اسم قسم جديد" aria-label="اسم قسم جديد"><button class="btn line" id="c_add">إضافة قسم</button></div></div>' +
+    '<div class="card" id="aform"><h2 style="margin:0">' + (ed ? 'تعديل مقال' : 'مقال جديد') + '</h2>' +
+    '<label>العنوان<input id="a_t" value="' + esc(ed?.title || '') + '" placeholder="مثال: إزاي تختار معدات الوقاية المناسبة"></label>' +
+    '<label>القسم<select id="a_cat"><option value="">بدون قسم</option>' + cats.map((c) => '<option' + (ed?.cat === c ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select></label>' +
+    '<div><div class="mut" style="margin-bottom:4px">صورة الغلاف (اختياري)</div><div class="row"><img id="a_prev" alt="" style="width:90px;height:60px;object-fit:cover;border-radius:8px;' + (cover ? '' : 'display:none') + '" src="' + esc(cover) + '"><label class="btn line" style="cursor:pointer">اختار صورة<input type="file" id="a_img" accept="image/*" style="display:none"></label><button class="btn line" id="a_rmimg" style="' + (cover ? '' : 'display:none') + '">شيل الصورة</button></div></div>' +
+    '<div><div class="mut" style="margin-bottom:4px">نص المقال</div><div class="row" style="gap:6px;margin-bottom:6px"><button class="btn line" data-fmt="b"><b>B</b> عريض</button><button class="btn line" data-fmt="h">عنوان فرعي</button><button class="btn line" data-fmt="l">• قائمة نقط</button></div>' +
+    '<textarea id="a_body" style="min-height:260px;line-height:1.9" placeholder="اكتب المقال هنا…">' + esc(ed?.body || '') + '</textarea>' +
+    '<span class="mut" style="font-size:12px">## في أول السطر = عنوان فرعي · - في أول السطر = نقطة · **كلام** = عريض</span></div>' +
+    '<div class="row" style="gap:16px;flex-wrap:wrap"><label class="row" style="gap:6px"><input type="radio" name="a_st" value="draft"' + (ed?.status === 'draft' ? ' checked' : '') + '> مسودة</label><label class="row" style="gap:6px"><input type="radio" name="a_st" value="published"' + (ed?.status === 'draft' ? '' : ' checked') + '> منشور</label>' +
+    '<label class="row" style="gap:6px"><input type="checkbox" id="a_push"' + (ed ? '' : ' checked') + '> ابعت إشعار للناس</label></div>' +
+    '<div class="row"><button class="btn green" id="a_save">حفظ</button>' + (ed ? '<button class="btn line" id="a_new">مقال جديد</button>' : '') + '</div></div>' +
+    '<h2>المقالات (' + list.length + ')</h2>' +
+    (list.length ? list.map((a) => '<div class="card row" style="gap:12px">' + (a.cover ? '<img src="' + esc(a.cover) + '" alt="" style="width:70px;height:50px;object-fit:cover;border-radius:8px">' : '') + '<div class="grow"><b>' + esc(a.title) + '</b><div class="mut">' + esc([a.cat, a.createdAt?.seconds ? new Date(a.createdAt.seconds * 1000).toLocaleDateString('ar-EG') : ''].filter(Boolean).join(' · ')) + '</div></div>' + (a.status === 'draft' ? '<span class="badge" style="background:#F4EFE4;color:#5E5E5E">مسودة</span>' : '<span class="badge">منشور</span>') + '<button class="btn line" data-edit="' + a.id + '">تعديل</button><button class="btn red" data-delart="' + a.id + '">حذف</button></div>').join('') : '<div class="card mut">لسه مفيش مقالات.</div>');
+  const saveCats = async () => { await fs.setDoc(catsRef, { list: cats }); };
+  $('#c_add').onclick = async () => { const v = $('#c_new').value.trim(); if (!v) return; if (cats.includes(v)) { toast('القسم ده موجود'); return; } cats.push(v); try { await saveCats(); toast('اتضاف القسم'); show('articles', editId); } catch (e) { fail(e); } };
+  main.querySelectorAll('[data-delcat]').forEach((b) => b.onclick = async () => { const c = cats[+b.dataset.delcat]; if (!confirm('تمسح قسم "' + c + '"؟ المقالات اللي فيه هتفضل موجودة من غير قسم.')) return; cats.splice(+b.dataset.delcat, 1); try { await saveCats(); show('articles', editId); } catch (e) { fail(e); } });
+  const ta = $('#a_body');
+  main.querySelectorAll('[data-fmt]').forEach((b) => b.onclick = () => {
+    const s0 = ta.selectionStart, s1 = ta.selectionEnd, sel = ta.value.slice(s0, s1), f = b.dataset.fmt;
+    let ins;
+    if (f === 'b') ins = '**' + (sel || 'كلام عريض') + '**';
+    else { const pre = f === 'h' ? '## ' : '- '; ins = (s0 && ta.value[s0 - 1] !== '\n' ? '\n' : '') + (sel || (f === 'h' ? 'عنوان فرعي' : 'نقطة')).split('\n').map((x) => pre + x.replace(/^(##\s+|-\s+)/, '')).join('\n'); }
+    ta.setRangeText(ins, s0, s1, 'end'); ta.focus();
+  });
+  $('#a_img').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { cover = await artCover(f); $('#a_prev').src = cover; $('#a_prev').style.display = ''; $('#a_rmimg').style.display = ''; } catch (err) { fail(err); } };
+  $('#a_rmimg').onclick = () => { cover = ''; $('#a_prev').style.display = 'none'; $('#a_rmimg').style.display = 'none'; };
+  if ($('#a_new')) $('#a_new').onclick = () => show('articles');
+  $('#a_save').onclick = async () => {
+    const title = $('#a_t').value.trim(), body = ta.value.trim();
+    if (!title || !body) { toast('اكتب العنوان ونص المقال'); return; }
+    const status = main.querySelector('input[name=a_st]:checked').value;
+    const data = { title, body, cat: $('#a_cat').value, cover, status, updatedAt: fs.serverTimestamp() };
+    try {
+      let id = ed?.id;
+      if (ed) await fs.updateDoc(fs.doc(db, 'articles', id), data);
+      else { data.createdAt = fs.serverTimestamp(); id = (await fs.addDoc(fs.collection(db, 'articles'), data)).id; }
+      if (status === 'published' && $('#a_push').checked) {
+        const plain = body.replace(/\*\*/g, '').replace(/^#+\s*/gm, '').replace(/^[-•]\s*/gm, '').replace(/\s+/g, ' ').trim();
+        await fs.addDoc(fs.collection(db, 'outbox'), { to: 'all', title: 'مقال جديد: ' + title.slice(0, 80), body: plain.slice(0, 120), url: 'https://capitalcenter-hse.web.app/#/article/' + id, status: 'pending', createdAt: fs.serverTimestamp() });
+      }
+      toast(status === 'published' ? 'اتنشر المقال' : 'اتحفظ كمسودة');
+      show('articles');
+    } catch (e) { fail(e); }
+  };
+  main.querySelectorAll('[data-edit]').forEach((b) => b.onclick = () => { show('articles', b.dataset.edit); });
+  main.querySelectorAll('[data-delart]').forEach((b) => b.onclick = async () => { if (!confirm('تمسح المقال ده نهائياً؟')) return; try { await fs.deleteDoc(fs.doc(db, 'articles', b.dataset.delart)); show('articles'); } catch (e) { fail(e); } });
 };
 
 // ---------- التواصل والدفع والمدربين ----------
