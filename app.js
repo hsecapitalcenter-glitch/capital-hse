@@ -6,7 +6,7 @@
   var screen = document.getElementById('screen');
   var tabsEl = document.getElementById('tabs');
   var state = {
-    vcat: 'all', libTab: 'files', wm: 'mbl', mbl: 20, sf: 5, wh: 'v', din: '0.5', dmm: '', ccw: 13000, cu: 'lb', cdf: '3.5', se: 500, sl: 500, sx: 1, sld: 3, sarms: 2, swires: 2, articles: null, artCats: [], artCat: 'all', mode: 'حضوري', l: 3, s: 4, w: 5, legs: 2, a: 60, swl: 5,
+    vcat: 'all', libTab: 'files', wm: 'mbl', mbl: 20, sf: 5, wh: 'v', din: '0.5', dmm: '', ccw: 13000, cu: 'lb', cdf: '3.5', se: 500, sl: 500, sx: 1, sld: 3, sarms: 2, swires: 2, articles: null, artCats: [], artCat: 'all', mode: 'حضوري', l: 3, s: 4, w: 5, legs: 2, a: 60, swl: 5, lsf: '5',
     user: null, profile: null, score: null, rank: null, certs: null, payments: null,
     notifs: [], daily: undefined, answered: null, board: null, receipt: '', method: 'إنستاباي', busy: false,
     cart: [], enStep: 1, cfilter: 'all', cfiles: {}, crecs: {}, batches: {}, selBatch: null, selPlan: 'full', yt: {}, certCount: (function () { try { var v = localStorage.getItem('cc_certcount'); return v === null ? null : Number(v); } catch (e) { return null; } })()
@@ -289,7 +289,7 @@
       '<a class="tile" href="#/courses">' + ic('book', '#084523', 26) + '<b>الكورسات</b><span>اشترك في الدفعة الجاية</span></a>' +
       '<button class="tile" style="border:0;text-align:right" data-act="platform">' + ic('check', '#084523', 26) + '<b>منصة التقييم</b><span>اختبر مستواك واعرف درجتك</span></button>' +
       '<a class="tile" href="#/videos">' + ic('play', '#084523', 26) + '<b>خمسينة HSE</b><span>' + (fresh ? fresh + ' فيديو جديد' : 'فيديوهات الـ5 دقايق') + '</span></a>' +
-      '<a class="tile" href="#/tools">' + ic('calc', '#084523', 26) + '<b>أدوات السلامة</b><span>المخاطر، الرفع، WLL والسقالات</span></a>' +
+      '<a class="tile" href="#/tools">' + ic('calc', '#084523', 26) + '<b>أدوات السلامة</b><span>المخاطر، Tension، WLL والسقالات</span></a>' +
       '<a class="tile" href="#/library">' + ic('file', '#084523', 26) + '<b>المكتبة</b><span>ملفات مجانية ومدفوعة</span></a>' +
       '<a class="tile" href="#/services">' + ic('star', '#084523', 26) + '<b>الخدمات المميزة</b><span>اختبارات، شهادات، استشارات</span></a>' +
       '</div>' +
@@ -518,7 +518,7 @@
     return vals.map(function (n) { return '<button class="pick' + (state[key] === n ? ' on' : '') + '" data-act="set" data-k="' + key + '" data-v="' + n + '">' + n + '</button>'; }).join('');
   }
   function toolTabs(on) {
-    var t = [['risk', '#/tools', 'المخاطر'], ['lift', '#/lifting', 'الرفع'], ['wll', '#/wll', 'WLL'], ['scaf', '#/scaffold', 'السقالة المعلقة']];
+    var t = [['risk', '#/tools', 'المخاطر'], ['lift', '#/lifting', 'Tension'], ['wll', '#/wll', 'WLL'], ['scaf', '#/scaffold', 'السقالة المعلقة']];
     return '<div class="seg" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px">' + t.map(function (x) {
       return '<button class="' + (on === x[0] ? 'on' : '') + '" style="height:auto;min-height:42px;padding:4px 2px;font-size:12px;line-height:1.3" data-act="go" data-v="' + x[1] + '">' + x[2] + '</button>';
     }).join('') + '</div>';
@@ -623,31 +623,35 @@
       '<p class="mut" style="font-size:11px">الصفوف من فوق لتحت: الشدة 5 → 1. الأعمدة: الاحتمالية 1 → 5.</p>' +
       '<button class="btn line" data-act="wa-risk">شارك النتيجة على واتساب</button>';
   };
-  function liftCalc() {
-    var n = state.legs === 4 ? 3 : state.legs;
-    var ang = state.legs === 1 ? 0 : state.a;
-    var f = 1 / Math.cos((ang / 2) * Math.PI / 180);
-    var t = state.w / n * f;
-    var u = Math.round(t / state.swl * 100);
-    var r = { t: t, f: f, u: u, fg: '#1B1B1B' };
-    if (ang > 120) { r.verdict = 'زاوية فوق 120° ممنوعة، غيّر طريقة الربط'; r.bg = '#B3261E'; r.fg = '#fff'; }
-    else if (u > 100) { r.verdict = 'الحبل مش مناسب، الشد أكبر من الـ SWL'; r.bg = '#B3261E'; r.fg = '#fff'; }
-    else if (u > 85) { r.verdict = 'قريب من الحد، راجع الاختيار'; r.bg = '#F5CE4E'; }
-    else { r.verdict = 'مناسب للرفع'; r.bg = '#8CC47A'; }
-    return r;
-  }
+  CALC.lift = function () {
+    var legs = Number(state.legs), n = legs === 4 ? 3 : legs;
+    var w = Number(state.w), ang = legs === 1 ? 0 : Number(state.a), swl = Number(state.swl), sf = Number(state.lsf) || 5;
+    if (!(w > 0)) return errBox('اكتب وزن الحمولة');
+    if (legs !== 1 && !(ang >= 0 && ang < 180)) return errBox('اكتب الزاوية بين الرجلين (من 0 لأقل من 180)');
+    if (!(swl > 0)) return errBox('اكتب حمل التشغيل الآمن للحبل SWL');
+    var f = 1 / Math.cos((ang / 2) * Math.PI / 180), t = w / n * f, u = Math.round(t / swl * 100);
+    var bg = '#8CC47A', fg = '#173404', v = 'مناسب للرفع';
+    if (ang > 120) { v = 'زاوية فوق 120° ممنوعة، غيّر طريقة الربط'; bg = '#B3261E'; fg = '#fff'; }
+    else if (u > 100) { v = 'الحبل مش مناسب، الشد أكبر من الـ SWL'; bg = '#B3261E'; fg = '#fff'; }
+    else if (u > 85) { v = 'قريب من الحد، راجع الاختيار'; bg = '#F5CE4E'; fg = '#412402'; }
+    return '<div class="result" style="background:' + bg + ';color:' + fg + '"><div style="font-size:13px;font-weight:700">الشد على كل رجل</div><div style="font-size:36px;font-weight:800;line-height:1.1"><span dir="ltr">' + fmt(t, 2) + ' t</span></div>' +
+      '<div style="font-size:13px">معامل الزاوية ' + f.toFixed(3) + ' · استخدام ' + u + '% من الـ SWL</div><div style="font-size:15px;font-weight:800">' + v + '</div>' +
+      '<div style="margin-top:8px;border-top:1px solid currentColor;padding-top:8px"><div style="font-size:12px">الحمل الكاسر المطلوب للحبل (1:' + sf + ')</div>' + fline('MBL = SWL × SF = ' + fmt(swl) + ' × ' + sf) +
+      '<div style="font-size:20px;font-weight:800">' + fmt(swl * sf, 2) + ' طن</div></div></div>';
+  };
   S.lifting = function () {
-    var r = liftCalc();
     return header('أدوات السلامة') + toolTabs('lift') +
       '<div class="card" style="display:flex;flex-direction:column;gap:8px">' +
-      '<b style="font-size:13px">وزن الحمولة (طن)</b><div class="grid5">' + picks('w', [1, 2, 5, 10, 20]) + '</div>' +
-      '<b style="font-size:13px">عدد أرجل الحبل</b><div class="grid3">' + picks('legs', [1, 2, 4]) + '</div>' +
-      (state.legs === 1 ? '' : '<b style="font-size:13px">الزاوية بين الرجلين (درجة)</b><div class="grid5">' + picks('a', [30, 60, 90, 120, 150]) + '</div>') +
-      '<b style="font-size:13px">حمل التشغيل الآمن للحبل SWL (طن)</b><div class="grid5">' + picks('swl', [1, 2, 3, 5, 8]) + '</div></div>' +
-      '<div class="result" style="background:' + r.bg + ';color:' + r.fg + '"><div style="font-size:13px;font-weight:700">الشد على كل رجل</div><div style="font-size:36px;font-weight:800;line-height:1.1"><span dir="ltr">' + r.t.toFixed(2) + ' t</span></div>' +
-      '<div style="font-size:13px">معامل الزاوية ' + r.f.toFixed(3) + ' · استخدام ' + r.u + '% من الـ SWL</div><div style="font-size:15px;font-weight:800">' + r.verdict + '</div></div>' +
+      '<b style="font-size:13px">وزن الحمولة</b>' + numIn('w', 'طن') +
+      '<b style="font-size:13px">عدد أرجل الحبل</b><div class="grid4">' + picks('legs', [1, 2, 3, 4]) + '</div>' +
+      (Number(state.legs) === 1 ? '' : '<b style="font-size:13px">الزاوية بين الرجلين</b>' + numIn('a', 'درجة')) +
+      '<b style="font-size:13px">حمل التشغيل الآمن للحبل SWL</b>' + numIn('swl', 'طن') +
+      '<b style="font-size:13px">معامل الأمان SF</b>' + chips('lsf', [['4', '1:4'], ['5', '1:5'], ['7', '1:7']]) + '</div>' +
+      '<div id="calcout" data-c="lift">' + CALC.lift() + '</div>' +
+      '<button class="btn line" data-act="wa-calc" data-v="lift">شارك النتيجة على واتساب</button>' +
       '<p class="mut" style="font-size:11px">الشد = الوزن ÷ (عدد الأرجل × جتا نص الزاوية). الحبل بـ4 أرجل بيتحسب على 3 بس، احتياطاً. الحاسبة للتدريب، وخطة الرفع الفعلية يعتمدها شخص مختص.</p>';
   };
+
 
   function catalogList(svc) {
     var c = cat(svc); if (!c) return '<div class="card mut">القسم ده مش موجود.</div>';
