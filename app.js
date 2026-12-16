@@ -6,7 +6,7 @@
   var screen = document.getElementById('screen');
   var tabsEl = document.getElementById('tabs');
   var state = {
-    vcat: 'all', libTab: 'files', mode: 'حضوري', l: 3, s: 4, w: 5, legs: 2, a: 60, swl: 5,
+    vcat: 'all', libTab: 'files', wm: 'mbl', mbl: 20, sf: 5, wh: 'v', din: '0.5', dmm: '', ccw: 13000, cu: 'lb', cdf: '3.5', se: 500, sl: 500, sx: 1, sld: 3, sarms: 2, swires: 2, articles: null, artCats: [], artCat: 'all', mode: 'حضوري', l: 3, s: 4, w: 5, legs: 2, a: 60, swl: 5,
     user: null, profile: null, score: null, rank: null, certs: null, payments: null,
     notifs: [], daily: undefined, answered: null, board: null, receipt: '', method: 'إنستاباي', busy: false,
     cart: [], enStep: 1, cfilter: 'all', cfiles: {}, crecs: {}, batches: {}, selBatch: null, selPlan: 'full', yt: {}, certCount: (function () { try { var v = localStorage.getItem('cc_certcount'); return v === null ? null : Number(v); } catch (e) { return null; } })()
@@ -162,6 +162,7 @@
   }
 
   function loadUser(u) {
+    trackVisit(u);
     state.authKnown = true; try { if (u) localStorage.setItem('cc_acct', (u.displayName || 'م').charAt(0)); else localStorage.removeItem('cc_acct'); } catch (e) {}
     state.user = u; state.profile = null; state.score = null; state.rank = null; state.certs = null; state.payments = null; state.cfiles = {}; state.crecs = {}; state.answered = null; state.daily = undefined; state.board = undefined;
     var F = fb();
@@ -284,11 +285,11 @@
       '<div class="row" style="gap:8px"><button class="btn gold" data-act="wa">اسأل على واتساب</button><button class="btn ghost" data-act="platform">ابدأ التقييم</button></div></section>' +
       pushCard() + '<a class="card row" href="#/daily" style="background:#FFF7E0;border:1.5px solid #E3B341">' + ic('q', '#7A5600', 30) + '<div class="grow"><b style="font-size:15px;color:#7A5600">سؤال اليوم</b><div class="mut">جاوب واكسب نقط وادخل ترتيب الشهر</div></div></a>' +
       '<div class="grid3" style="gap:8px">' + stats.map(function (s) { return '<div class="stat"><b>' + esc(s[0]) + '</b><span>' + esc(s[1]) + '</span></div>'; }).join('') + '</div>' +
-      '<h2>وصول سريع</h2><div class="grid2">' +
+      '<h2>وصول سريع</h2><a class="tile" href="#/articles" style="flex-direction:row;align-items:center;gap:12px;margin-bottom:10px">' + ic('file', '#084523', 26) + '<span class="grow"><b style="display:block">المقالات</b><span>مقالات في السلامة والصحة المهنية</span></span></a><div class="grid2">' +
       '<a class="tile" href="#/courses">' + ic('book', '#084523', 26) + '<b>الكورسات</b><span>اشترك في الدفعة الجاية</span></a>' +
       '<button class="tile" style="border:0;text-align:right" data-act="platform">' + ic('check', '#084523', 26) + '<b>منصة التقييم</b><span>اختبر مستواك واعرف درجتك</span></button>' +
       '<a class="tile" href="#/videos">' + ic('play', '#084523', 26) + '<b>خمسينة HSE</b><span>' + (fresh ? fresh + ' فيديو جديد' : 'فيديوهات الـ5 دقايق') + '</span></a>' +
-      '<a class="tile" href="#/tools">' + ic('calc', '#084523', 26) + '<b>أدوات السلامة</b><span>مصفوفة 5×5 وحاسبة الرفع</span></a>' +
+      '<a class="tile" href="#/tools">' + ic('calc', '#084523', 26) + '<b>أدوات السلامة</b><span>المخاطر، الرفع، WLL والسقالات</span></a>' +
       '<a class="tile" href="#/library">' + ic('file', '#084523', 26) + '<b>المكتبة</b><span>ملفات مجانية ومدفوعة</span></a>' +
       '<a class="tile" href="#/services">' + ic('star', '#084523', 26) + '<b>الخدمات المميزة</b><span>اختبارات، شهادات، استشارات</span></a>' +
       '</div>' +
@@ -517,8 +518,95 @@
     return vals.map(function (n) { return '<button class="pick' + (state[key] === n ? ' on' : '') + '" data-act="set" data-k="' + key + '" data-v="' + n + '">' + n + '</button>'; }).join('');
   }
   function toolTabs(on) {
-    return '<div class="seg"><button class="' + (on === 'risk' ? 'on' : '') + '" data-act="go" data-v="#/tools">مصفوفة المخاطر</button><button class="' + (on === 'lift' ? 'on' : '') + '" data-act="go" data-v="#/lifting">حاسبة الرفع</button></div>';
+    var t = [['risk', '#/tools', 'المخاطر'], ['lift', '#/lifting', 'الرفع'], ['wll', '#/wll', 'WLL'], ['scaf', '#/scaffold', 'السقالة المعلقة']];
+    return '<div class="seg" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px">' + t.map(function (x) {
+      return '<button class="' + (on === x[0] ? 'on' : '') + '" style="height:auto;min-height:42px;padding:4px 2px;font-size:12px;line-height:1.3" data-act="go" data-v="' + x[1] + '">' + x[2] + '</button>';
+    }).join('') + '</div>';
   }
+  // ---------- حاسبات WLL والسقالة المعلقة ----------
+  function fmt(n, d) { n = Number(n) || 0; return n.toLocaleString('en-US', { maximumFractionDigits: d === undefined ? 2 : d }); }
+  function numIn(key, unit, step) {
+    return '<div class="row" style="gap:8px;border:1.5px solid #D9D2C3;border-radius:12px;padding:0 12px;background:#FBF9F4"><input type="number" inputmode="decimal" step="' + (step || 'any') + '" min="0" data-num="' + key + '" value="' + (state[key] === '' || state[key] === undefined ? '' : esc(String(state[key]))) + '" aria-label="' + esc(unit) + '" style="flex:1;min-width:0;border:0;background:transparent;height:44px;font-size:16px;font-weight:700;font-family:inherit;color:#1B1B1B" dir="ltr"><span class="mut" style="font-size:12px">' + unit + '</span></div>';
+  }
+  function chips(key, opts) {
+    return '<div style="display:grid;grid-template-columns:repeat(' + opts.length + ',minmax(0,1fr));gap:6px">' + opts.map(function (o) {
+      return '<button class="pick' + (String(state[key]) === String(o[0]) ? ' on' : '') + '" style="height:auto;min-height:44px;line-height:1.35;font-size:12px;padding:4px 2px" data-act="sets" data-k="' + key + '" data-v="' + esc(String(o[0])) + '">' + o[1] + '</button>';
+    }).join('') + '</div>';
+  }
+  var HITCH = { v: ['Vertical', 1], c: ['Choker', 0.75], b: ['Basket', 2] };
+  function hitchPick() { return '<b style="font-size:13px">طريقة الربط</b>' + chips('wh', [['v', 'رأسي<br>×1'], ['c', 'خنق<br>×0.75'], ['b', 'سلة<br>×2']]); }
+  function fline(s) { return '<div dir="ltr" style="text-align:right;font-size:13px;margin:2px 0">' + s + '</div>'; }
+  function okBox(title, lines, big, extra) {
+    return '<div class="result" style="background:#E9F3EC;color:#0E6B3A"><div style="font-size:13px;font-weight:700">' + title + '</div>' + lines.map(fline).join('') +
+      '<div style="font-size:30px;font-weight:800;line-height:1.2">' + big + '</div>' + (extra || '') + '</div>';
+  }
+  function errBox(m) { return '<div class="result" style="background:#FBE6E3;color:#B3261E"><div style="font-size:14px;font-weight:700">' + m + '</div></div>'; }
+  var CALC = {};
+  CALC.wll = function () {
+    var h = HITCH[state.wh] || HITCH.v, hl = h[1] !== 1 ? (h[0] + ': × ' + h[1]) : '';
+    if (state.wm === 'mbl') {
+      var mbl = Number(state.mbl), sf = Number(state.sf);
+      if (!(mbl > 0) || !(sf > 0)) return errBox('اكتب الحمل الكاسر ومعامل الأمان');
+      var base = mbl / sf, r = base * h[1];
+      return okBox('حمل التشغيل الآمن WLL', ['WLL = MBL ÷ SF', '= ' + fmt(mbl) + ' ÷ ' + fmt(sf) + ' = ' + fmt(base, 3) + ' t'].concat(hl ? [hl + ' = ' + fmt(r, 3) + ' t'] : []), fmt(r, 2) + ' طن');
+    }
+    if (state.wm === 'dia') {
+      var mm = Number(state.dmm), d = mm > 0 ? mm / 25.4 : Number(state.din);
+      if (!(d > 0)) return errBox('اختار القطر أو اكتبه بالمللي');
+      var b2 = d * d * 8, r2 = b2 * h[1];
+      return okBox('حمل التشغيل الآمن WLL', (mm > 0 ? [fmt(mm) + ' mm ÷ 25.4 = ' + fmt(d, 3) + '"'] : []).concat(['WLL = D × D × 8', '= ' + fmt(d, 3) + ' × ' + fmt(d, 3) + ' × 8 = ' + fmt(b2, 3) + ' t']).concat(hl ? [hl + ' = ' + fmt(r2, 3) + ' t'] : []), fmt(r2, 2) + ' طن') +
+        '<div class="card" style="background:#FFF7E0;color:#7A5600;font-size:12px;line-height:1.8">حساب تقريبي للويرة الصلب في الموقع. لو معاك شهادة المعدة استخدم "الحمل الكاسر ÷ الأمان" لأنه أدق.</div>';
+    }
+    var cw = Number(state.ccw), df = Number(state.cdf);
+    if (!(cw > 0) || !(df > 0)) return errBox('اكتب حمل الكتالوج ومعامل أمان المصنّع');
+    var lb = state.cu === 'kg' ? cw / 0.45359237 : cw;
+    var w5 = df >= 5 ? lb : lb * df / 5, r3 = w5 * h[1], kg = r3 * 0.45359237;
+    var lines = df >= 5 ? ['معامل المصنّع ' + fmt(df) + ' (5 أو أكتر): مفيش تخفيض'] : ['WLL = ' + fmt(lb, 0) + ' × ' + fmt(df) + ' ÷ 5 = ' + fmt(w5, 0) + ' lbs'];
+    if (state.cu === 'kg') lines.unshift(fmt(cw) + ' kg = ' + fmt(lb, 0) + ' lbs');
+    if (hl) lines.push(hl + ' = ' + fmt(r3, 0) + ' lbs');
+    return okBox('WLL على معامل أمان 5', lines, '<span dir="ltr">' + fmt(r3, 0) + ' lbs</span>', '<div style="font-size:16px;font-weight:700">= ' + fmt(kg, 0) + ' كجم</div>') +
+      '<div class="card" style="background:#FFF7E0;color:#7A5600;font-size:12px;line-height:1.8">الجنزير لازم يتخفّض للرقم ده في أعمال الإنشاءات، لأن كل الحبال وملحقاتها لازم معامل أمانها يبقى 5.</div>';
+  };
+  CALC.scaf = function () {
+    var e = Number(state.se) || 0, l = Number(state.sl) || 0, W = e + l, X = Number(state.sx), L = Number(state.sld), arms = Number(state.sarms), wires = Number(state.swires);
+    if (!(W > 0)) return errBox('اكتب وزن السقالة والحمولة');
+    if (!(X > 0) || !(L > 0)) return errBox('اكتب المسافتين X و L');
+    if (!(arms > 0) || !(wires > 0)) return errBox('اكتب عدد الأذرع وعدد الويرات');
+    var up = function (n) { return Math.ceil(n / 50) * 50; };
+    var cw = W * X / L * 4, per = cw / arms, wire = W / wires * 6;
+    return '<div class="result" style="background:#FFF7E0;color:#7A5600"><div style="font-size:13px;font-weight:700">١) الثقل الموازن Counterweight</div>' +
+      fline('W = ' + fmt(e) + ' + ' + fmt(l) + ' = ' + fmt(W) + ' kg') + fline('CW = (W × X ÷ L) × 4') + fline('= (' + fmt(W) + ' × ' + fmt(X) + ' ÷ ' + fmt(L) + ') × 4') +
+      '<div style="font-size:28px;font-weight:800;line-height:1.2">' + fmt(up(cw), 0) + ' كجم</div><div style="font-size:13px">الرقم الدقيق: ' + fmt(cw, 1) + ' كجم · التقريب لفوق لأقرب 50 كجم للأمان</div>' +
+      '<div style="font-size:16px;font-weight:800;margin-top:6px">على كل ذراع: ' + fmt(Math.ceil(up(cw) / arms), 0) + ' كجم</div><div style="font-size:13px">الدقيق: ' + fmt(cw, 1) + ' ÷ ' + fmt(arms) + ' = ' + fmt(per, 1) + ' كجم</div></div>' +
+      '<div class="result" style="background:#E9F3EC;color:#0E6B3A"><div style="font-size:13px;font-weight:700">٢) حمولة الويرات</div>' +
+      fline('Wire = W ÷ ' + fmt(wires) + ' × 6') + fline('= ' + fmt(W) + ' ÷ ' + fmt(wires) + ' × 6') +
+      '<div style="font-size:28px;font-weight:800;line-height:1.2">' + fmt(wire, 0) + ' كجم</div><div style="font-size:15px;font-weight:700">محتاج واير يشيل ' + fmt(wire / 1000, 2) + ' طن</div></div>';
+  };
+  S.wll = function () {
+    var m = state.wm, body;
+    var tabs = chips('wm', [['mbl', 'الحمل الكاسر ÷ الأمان'], ['dia', 'قاعدة القطر'], ['chain', 'خفض حمل الجنزير']]);
+    if (m === 'mbl') body = '<div class="card" style="border-right:4px solid #084523;border-radius:0 16px 16px 0"><b style="color:#084523">الحمل الكاسر ÷ معامل الأمان</b><div class="mut" dir="ltr" style="text-align:right;font-size:12px">WLL = MBL ÷ SF</div><div class="mut" style="font-size:12px">من بيانات شهادة المعدة</div></div>' +
+      '<div class="card" style="display:flex;flex-direction:column;gap:8px"><b style="font-size:13px">الحمل الكاسر MBL</b>' + numIn('mbl', 'طن') + '<b style="font-size:13px">معامل الأمان SF</b>' + numIn('sf', ': 1') + '<div class="mut" style="font-size:11px">كل الحبال وملحقاتها لازم معامل أمانها يبقى 5</div>' + hitchPick() + '</div>';
+    else if (m === 'dia') body = '<div class="card" style="border-right:4px solid #084523;border-radius:0 16px 16px 0"><b style="color:#084523">قاعدة القطر D² × 8</b><div class="mut" dir="ltr" style="text-align:right;font-size:12px">WLL = D × D × 8</div><div class="mut" style="font-size:12px">للويرة الصلب، القطر بالبوصة والنتيجة بالطن</div></div>' +
+      '<div class="card" style="display:flex;flex-direction:column;gap:8px"><b style="font-size:13px">القطر بالبوصة</b>' + chips('din', [['0.5', '½"'], ['0.625', '⅝"'], ['0.75', '¾"'], ['1', '1"']]) + '<b style="font-size:13px">أو اكتب القطر بالمللي</b>' + numIn('dmm', 'مم') + hitchPick() + '</div>';
+    else body = '<div class="card" style="border-right:4px solid #084523;border-radius:0 16px 16px 0"><b style="color:#084523">خفض حمل الجنزير لمعامل 5</b><div class="mut" dir="ltr" style="text-align:right;font-size:12px">WLL = Catalogue WLL × DF ÷ 5</div><div class="mut" style="font-size:12px">لو المصنّع حاسب على معامل أقل من 5</div></div>' +
+      '<div class="card" style="display:flex;flex-direction:column;gap:8px"><b style="font-size:13px">WLL المكتوب في الكتالوج</b>' + numIn('ccw', state.cu === 'kg' ? 'كجم' : 'lbs') + chips('cu', [['lb', 'رطل lbs'], ['kg', 'كيلو kg']]) +
+      '<b style="font-size:13px">معامل أمان المصنّع DF</b>' + chips('cdf', [['3.5', '3.5'], ['4', '4']]) + numIn('cdf', 'أو اكتبه') + hitchPick() + '</div>';
+    return header('أدوات السلامة') + toolTabs('wll') + tabs + body + '<div id="calcout" data-c="wll">' + CALC.wll() + '</div>' +
+      '<button class="btn line" data-act="wa-calc" data-v="wll">شارك النتيجة على واتساب</button>';
+  };
+  S.scaffold = function () {
+    return header('أدوات السلامة') + toolTabs('scaf') +
+      '<div class="card" style="border-right:4px solid #084523;border-radius:0 16px 16px 0"><b style="color:#084523">السقالة المعلقة</b><div class="mut" style="font-size:12px">الثقل الموازن وحمولة الويرات</div></div>' +
+      '<div class="card" style="display:flex;flex-direction:column;gap:8px">' +
+      '<b style="font-size:13px">وزن السقالة فاضية</b>' + numIn('se', 'كجم') +
+      '<b style="font-size:13px">حمولتها (أفراد + معدات)</b>' + numIn('sl', 'كجم') +
+      '<b style="font-size:13px">X: المسافة من نقطة الارتكاز لنقطة التعليق</b>' + numIn('sx', 'متر') +
+      '<b style="font-size:13px">L: المسافة من مركز الثقل الموازن لنقطة الارتكاز</b>' + numIn('sld', 'متر') +
+      '<div class="grid2"><div><b style="font-size:13px">عدد الأذرع</b>' + numIn('sarms', 'ذراع', '1') + '</div><div><b style="font-size:13px">عدد الويرات</b>' + numIn('swires', 'واير', '1') + '</div></div></div>' +
+      '<div id="calcout" data-c="scaf">' + CALC.scaf() + '</div>' +
+      '<button class="btn line" data-act="wa-calc" data-v="scaf">شارك النتيجة على واتساب</button>';
+  };
   S.tools = function () {
     var l = state.l, s = state.s, b = band(l * s), cells = '';
     for (var sv = 5; sv >= 1; sv--) for (var lv = 1; lv <= 5; lv++) {
@@ -582,6 +670,63 @@
       }).join('') : '<div class="card mut">مفيش حاجة هنا لسه.</div>');
   }
 
+  // ---------- المقالات ----------
+  function loadArticles(force) {
+    var F = fb();
+    if (!F || (state.articles && !force) || state.artLoading) return;
+    state.artLoading = true;
+    Promise.all([
+      F.fs.getDocs(F.fs.query(F.fs.collection(F.db, 'articles'), F.fs.where('status', '==', 'published'))),
+      F.fs.getDoc(F.fs.doc(F.db, 'content', 'articleCats')).catch(function () { return null; })
+    ]).then(function (r) {
+      state.articles = r[0].docs.map(function (d) { var x = d.data(); x.id = d.id; return x; })
+        .sort(function (a, b) { return ((b.createdAt && b.createdAt.seconds) || 0) - ((a.createdAt && a.createdAt.seconds) || 0); });
+      state.artCats = r[1] && r[1].exists() ? (r[1].data().list || []) : [];
+      state.artLoading = false; rerender();
+    }).catch(function () { state.artLoading = false; state.articles = state.articles || []; rerender(); });
+  }
+  function artDate(a) { return a.createdAt && a.createdAt.seconds ? new Date(a.createdAt.seconds * 1000).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }) : ''; }
+  function artPlain(s) { return String(s || '').replace(/\*\*/g, '').replace(/^#+\s*/gm, '').replace(/^[-•]\s*/gm, '').replace(/\s+/g, ' ').trim(); }
+  // تنسيق بسيط وآمن: ## عنوان فرعي، - نقطة، **عريض**
+  function artHtml(s) {
+    var out = [], list = false;
+    String(s || '').split('\n').forEach(function (line) {
+      var t = line.trim();
+      var inl = function (x) { return esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); };
+      if (/^[-•]\s+/.test(t)) { if (!list) { out.push('<ul class="topics">'); list = true; } out.push('<li>' + inl(t.replace(/^[-•]\s+/, '')) + '</li>'); return; }
+      if (list) { out.push('</ul>'); list = false; }
+      if (/^##\s+/.test(t)) out.push('<h2 style="font-size:17px;color:#084523;margin:14px 0 4px">' + inl(t.replace(/^##\s+/, '')) + '</h2>');
+      else if (t) out.push('<p style="margin:0 0 10px;line-height:2">' + inl(t) + '</p>');
+    });
+    if (list) out.push('</ul>');
+    return out.join('');
+  }
+  S.articles = function () {
+    loadArticles();
+    var list = state.articles, f = state.artCat || 'all';
+    var cats = (state.artCats || []).filter(function (c) { return (list || []).some(function (a) { return a.cat === c; }); });
+    var shown = (list || []).filter(function (a) { return f === 'all' || a.cat === f; });
+    return header('المقالات') +
+      (cats.length ? '<div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:2px">' + [['all', 'الكل']].concat(cats.map(function (c) { return [c, c]; })).map(function (c) {
+        return '<button class="pick' + (f === c[0] ? ' on' : '') + '" style="flex:none;height:38px;padding:0 14px;font-size:13px" data-act="artcat" data-v="' + esc(c[0]) + '">' + esc(c[1]) + '</button>';
+      }).join('') + '</div>' : '') +
+      (!list ? spinner() : shown.length ? shown.map(function (a) {
+        return '<a class="card row" href="#/article/' + esc(a.id) + '" style="gap:12px;align-items:flex-start;text-decoration:none;color:inherit">' +
+          (a.cover ? '<img src="' + esc(a.cover) + '" alt="" style="width:88px;height:88px;object-fit:cover;border-radius:12px;flex:none">' : '<div style="width:88px;height:88px;border-radius:12px;background:#E9F3EC;display:flex;align-items:center;justify-content:center;flex:none">' + ic('file', '#084523', 30) + '</div>') +
+          '<div class="grow" style="min-width:0"><b style="display:block;font-size:15px;line-height:1.6">' + esc(a.title) + '</b><span class="mut" style="font-size:12px">' + esc([a.cat, artDate(a)].filter(Boolean).join(' · ')) + '</span>' +
+          '<div style="font-size:13px;color:#555;line-height:1.7;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">' + esc(artPlain(a.body).slice(0, 160)) + '</div></div></a>';
+      }).join('') : '<div class="card mut">مفيش مقالات هنا لسه.</div>');
+  };
+  S.article = function (id) {
+    loadArticles();
+    var a = (state.articles || []).filter(function (x) { return x.id === id; })[0];
+    if (!a) return header('المقالات') + (state.articles ? '<div class="card mut">المقال ده مش موجود.</div>' : spinner());
+    return header('المقالات') +
+      (a.cover ? '<img src="' + esc(a.cover) + '" alt="" style="width:100%;max-height:260px;object-fit:cover;border-radius:16px">' : '') +
+      '<div class="card"><h1 style="font-size:20px;line-height:1.6;margin:0 0 4px">' + esc(a.title) + '</h1><span class="mut" style="font-size:12px">' + esc([a.cat, artDate(a)].filter(Boolean).join(' · ')) + '</span>' +
+      '<div style="margin-top:12px;font-size:15px">' + artHtml(a.body) + '</div></div>' +
+      '<button class="btn line" data-act="artshare" data-v="' + esc(a.id) + '">شارك المقال على واتساب</button>';
+  };
   S.library = function () {
     var body = state.libTab === 'files' ? catalogList('library') : (D.questions || []).map(function (q) {
       return '<button class="card" style="border:0;text-align:right;width:100%" data-act="yt" data-v="' + esc(q.video) + '"><b style="display:block;font-size:14px;line-height:1.6">' + esc(q.t) + '</b><span style="font-size:11px;color:#0E6B3A;font-weight:700">' + esc(q.c) + ' · شوف الإجابة في الفيديو</span></button>';
@@ -767,12 +912,28 @@
       state.cart = []; saveCart(); state.receipt = ''; state.busy = false; toast('طلبك اتبعت للمراجعة'); location.hash = '#/me';
     }).catch(function (e) { state.busy = false; fail(e); rerender(); });
   }
+  // ---------- الإحصائيات: دخول الأجهزة وفتح ملفات المكتبة ----------
+  function devId() { var d = store('cc_dev'); if (!d) { d = Math.random().toString(36).slice(2, 12) + Date.now().toString(36).slice(-4); store('cc_dev', d); } return d; }
+  function trackVisit(u) {
+    var F = fb(); if (!F) return;
+    var day = today(), uid = u ? u.uid : '', mark = day + '|' + uid, prev = store('cc_vday') || '';
+    if (prev === mark) return;
+    var ref = F.fs.doc(F.db, 'visits', day + '_' + devId());
+    var p = (prev === day + '|' && uid) ? F.fs.updateDoc(ref, { uid: uid, at: F.fs.serverTimestamp() }) : F.fs.setDoc(ref, { date: day, uid: uid, at: F.fs.serverTimestamp() });
+    p.then(function () { store('cc_vday', mark); }).catch(function () {});
+    if (uid) F.fs.updateDoc(F.fs.doc(F.db, 'users', uid), { lastSeen: F.fs.serverTimestamp() }).catch(function () {});
+  }
+  function trackOpen(svc, id) {
+    var F = fb(); if (!F || svc !== 'library') return;
+    var c = cat(svc), it = c && (c.items || []).filter(function (x) { return x.id === id; })[0];
+    F.fs.addDoc(F.fs.collection(F.db, 'opens'), { svc: svc, item: id, title: it ? String(it.t || '') : '', uid: state.user ? state.user.uid : '', date: today(), at: F.fs.serverTimestamp() }).catch(function () {});
+  }
   function itemTap(svc, id) {
     var c = cat(svc), it = c && (c.items || []).filter(function (x) { return x.id === id; })[0];
     if (!it) return;
-    if (!num(it.price)) { openFile(it.url); return; }
+    if (!num(it.price)) { if (it.url) trackOpen(svc, id); openFile(it.url); return; }
     if (ownsItem(svc, id)) {
-      loadPaidItem(svc, id, function (d) { if (d && d.url) openFile(d.url); else if (d && d.note) toast(d.note); else toast('المركز هيتواصل معاك بالتفاصيل'); });
+      loadPaidItem(svc, id, function (d) { if (d && d.url) { trackOpen(svc, id); openFile(d.url); } else if (d && d.note) toast(d.note); else toast('المركز هيتواصل معاك بالتفاصيل'); });
       return;
     }
     if (!state.user) { location.hash = '#/login'; return; }
@@ -859,6 +1020,13 @@
     });
   }
 
+  document.addEventListener('input', function (e) {
+    var k = e.target && e.target.getAttribute && e.target.getAttribute('data-num');
+    if (!k) return;
+    state[k] = e.target.value;
+    var o = document.getElementById('calcout');
+    if (o && CALC[o.getAttribute('data-c')]) o.innerHTML = CALC[o.getAttribute('data-c')]();
+  });
   document.addEventListener('change', function (e) {
     if (e.target && e.target.id === 'receipt' && e.target.files && e.target.files[0]) {
       compress(e.target.files[0], function (url) { state.receipt = url; var ref = document.getElementById('pay_ref'); var keep = ref ? ref.value : ''; rerender(); var r2 = document.getElementById('pay_ref'); if (r2) r2.value = keep; });
@@ -878,6 +1046,10 @@
     else if (act === 'vcat') { state.vcat = v; rerender(); }
     else if (act === 'lib') { state.libTab = v; rerender(); }
     else if (act === 'set') { state[el.getAttribute('data-k')] = Number(v); rerender(); }
+    else if (act === 'sets') { var sk = el.getAttribute('data-k'); state[sk] = v; if (sk === 'din') state.dmm = ''; rerender(); }
+    else if (act === 'artcat') { state.artCat = v; rerender(); }
+    else if (act === 'artshare') { var sa = (state.articles || []).filter(function (x) { return x.id === v; })[0]; if (sa) openExt('https://wa.me/?text=' + encodeURIComponent(sa.title + '\n' + location.origin + location.pathname + '#/article/' + v)); }
+    else if (act === 'wa-calc') { var co = document.getElementById('calcout'); if (co) wa('نتيجة من أدوات السلامة في تطبيق Capital Center HSE:\n' + co.innerText.replace(/\n{2,}/g, '\n')); }
     else if (act === 'method') { state.method = v; document.querySelectorAll('[data-act=method]').forEach(function (b) { b.classList.toggle('on', b === el); }); }
     else if (act === 'mode') { state.mode = v; document.querySelectorAll('[data-act=mode]').forEach(function (b) { b.classList.toggle('on', b === el); }); }
     else if (act === 'ipgo') { state.method = 'إنستاباي'; }
