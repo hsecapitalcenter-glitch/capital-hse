@@ -6,7 +6,7 @@
   var screen = document.getElementById('screen');
   var tabsEl = document.getElementById('tabs');
   var state = {
-    vcat: 'all', libTab: 'files', wm: 'mbl', mbl: 20, sf: 5, wh: 'v', din: '0.5', dmm: '', ccw: 13000, cu: 'lb', cdf: '3.5', se: 500, sl: 500, sx: 1, sld: 3, sarms: 2, swires: 2, articles: null, artCats: [], artCat: 'all', mode: 'حضوري', l: 3, s: 4, w: 5, legs: 2, a: 60, swl: 5, lsf: '5',
+    vcat: 'all', libTab: 'files', wm: 'mbl', mbl: 20, sf: 5, wh: 'v', din: '0.5', dmm: '', ccw: 13000, cu: 'lb', cdf: '3.5', se: 500, sl: 500, sx: 1, sld: 3, sarms: 2, swires: 2, articles: null, artCats: [], artCat: 'all', mode: 'حضوري', l: 3, s: 4, w: 5, legs: 2, a: 60, swl: 5, lsf: '5', gate: false, gateNext: '',
     user: null, profile: null, score: null, rank: null, certs: null, payments: null,
     notifs: [], daily: undefined, answered: null, board: null, receipt: '', method: 'إنستاباي', busy: false,
     cart: [], enStep: 1, cfilter: 'all', cfiles: {}, crecs: {}, batches: {}, selBatch: null, selPlan: 'full', yt: {}, certCount: (function () { try { var v = localStorage.getItem('cc_certcount'); return v === null ? null : Number(v); } catch (e) { return null; } })()
@@ -150,6 +150,7 @@
   // ---------- data loading ----------
   function loadContent() {
     var F = fb(); if (!F) return;
+    if (!state.user) state.guestLoaded = true;
     F.fs.getDoc(F.fs.doc(F.db, 'content', 'main')).then(function (d) {
       if (d.exists()) { var c = d.data(); var js = ''; try { js = JSON.stringify(c); } catch (e) {} var same = false; try { same = js && localStorage.getItem('cc_content') === js; if (js) localStorage.setItem('cc_content', js); } catch (e) {} Object.keys(c).forEach(function (k) { if (c[k] !== undefined && c[k] !== null && c[k] !== '') D[k] = c[k]; }); if (!same) rerender(); }
     }).catch(function (e) { console.warn('content', e); });
@@ -165,6 +166,7 @@
     trackVisit(u);
     state.authKnown = true; try { if (u) localStorage.setItem('cc_acct', (u.displayName || 'م').charAt(0)); else localStorage.removeItem('cc_acct'); } catch (e) {}
     state.user = u; state.profile = null; state.score = null; state.rank = null; state.certs = null; state.payments = null; state.cfiles = {}; state.crecs = {}; state.answered = null; state.daily = undefined; state.board = undefined;
+    if (u) { state.gate = false; if (state.guestLoaded) { state.guestLoaded = false; loadContent(); } }
     var F = fb();
     if (!u || !F) { rerender(); return; }
     try { if (F.enablePush && ('Notification' in window) && Notification.permission === 'granted') F.enablePush(u.uid, false); } catch (e) {}
@@ -172,6 +174,7 @@
       state.profile = d.exists() ? d.data() : { name: u.displayName || '', email: u.email, _new: true };
       try { localStorage.setItem('cc_acct', (state.profile.name || u.displayName || 'م').charAt(0)); } catch (e) {}
       if (!state.profile.phone && cur() !== 'setup') location.hash = '#/setup';
+      else if (state.gateNext) { var nx = state.gateNext; state.gateNext = ''; location.hash = nx; }
       rerender();
     }).catch(fail);
     F.fs.getDoc(F.fs.doc(F.db, 'scores', u.uid)).then(function (d) { state.score = d.exists() ? d.data() : { points: 0, streak: 0 }; loadRank(); rerender(); }).catch(function () {});
@@ -787,8 +790,8 @@
       '<button class="btn" data-act="signin" style="background:#fff;border:1.5px solid #D6CEBB;color:#1B1B1B;height:54px">' +
       '<svg width="22" height="22" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>' +
       'الدخول بحساب جوجل</button>' +
-      '<a class="btn" href="#/home" style="color:#084523;background:transparent">تصفّح من غير تسجيل</a>' +
-      '<div class="card mut" style="font-size:12px">من غير تسجيل تقدر تشوف الكورسات والفيديوهات وتستخدم الحاسبات. سؤال اليوم والخدمات المميزة والشهادات محتاجة حساب.</div>';
+      '<a class="btn" href="#/home" style="color:#084523;background:transparent">رجوع للرئيسية</a>' +
+      '<div class="card mut" style="font-size:12px">لازم تسجّل دخول علشان تستخدم البرنامج: الكورسات، المكتبة، أدوات السلامة، المقالات، سؤال اليوم والشهادات.</div>';
   };
 
   var JOBS = ['HSE Officer', 'HSE Engineer', 'HSE Supervisor', 'HSE Manager', 'طالب / خريج', 'أخرى'];
@@ -994,12 +997,47 @@
     { r: 'videos', l: 'فيديوهات', i: 'play' },
     { r: 'me', l: 'حسابي', i: 'user' }
   ];
+  // ---------- لازم تسجيل دخول ----------
+  var OPEN = ['home', 'login', 'setup'];
+  function isGuest() {
+    if (state.user) return false;
+    if (!state.authKnown) { try { if (localStorage.getItem('cc_acct')) return false; } catch (e) {} }
+    return true;
+  }
+  function drawGate() {
+    var g = document.getElementById('gate'), show = state.gate && isGuest();
+    if (!show) { if (g) g.remove(); return; }
+    if (g) return;
+    g = document.createElement('div'); g.id = 'gate';
+    g.innerHTML = '<div data-act="gateclose" style="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60"></div>' +
+      '<div role="dialog" aria-modal="true" aria-labelledby="gate_t" style="position:fixed;left:0;right:0;bottom:0;z-index:61;max-width:560px;margin:0 auto;background:#fff;border-radius:24px 24px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;text-align:center">' +
+      '<b id="gate_t" style="font-size:19px;color:#084523">سجّل دخول الأول</b>' +
+      '<div class="mut" style="font-size:14px;line-height:1.8">علشان تقدر تستخدم البرنامج وتفتح الكورسات والمكتبة والأدوات والمقالات</div>' +
+      '<button class="btn" data-act="signin" style="background:#fff;border:1.5px solid #D6CEBB;color:#1B1B1B;height:54px"><svg width="22" height="22" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg> الدخول بحساب جوجل</button>' +
+      '<button class="btn" data-act="gateclose" style="background:transparent;color:#084523">مش دلوقتي</button></div>';
+    document.body.appendChild(g);
+    var b = g.querySelector('[data-act=signin]'); if (b) b.focus();
+  }
+  document.addEventListener('click', function (e) {
+    if (!isGuest()) return;
+    var t = e.target.closest('a[href],[data-act]');
+    if (!t || t.closest('#gate')) return;
+    var act = t.getAttribute('data-act') || '', href = t.getAttribute('href') || '';
+    if (act === 'signin' || act === 'back') return;
+    if (!act && (href === '#/login' || href === '#/home' || href === '#/' || href.indexOf('#/') !== 0 && href.indexOf('#') === 0)) return;
+    e.preventDefault(); e.stopPropagation();
+    state.gate = true;
+    state.gateNext = href.indexOf('#/') === 0 ? href : (act === 'go' && v0(t)) || '';
+    drawGate();
+  }, true);
+  function v0(t) { var v = t.getAttribute('data-v') || ''; return v.indexOf('#/') === 0 ? v : ''; }
   function cur() { return (location.hash.replace(/^#\/?/, '') || 'home').split('/')[0]; }
   function route() {
     var parts = (location.hash.replace(/^#\/?/, '') || 'home').split('/');
     var name = parts[0];
     if (name === 'assess') { history.replaceState(null, '', '#/home'); openPlatform(); name = 'home'; }
     if (name === 'profile') name = 'me';
+    if (isGuest() && OPEN.indexOf(name) < 0) { state.gate = true; state.gateNext = location.hash; history.replaceState(null, '', '#/home'); name = 'home'; parts = ['home']; }
     var fn = S[name] || S.home;
     screen.innerHTML = fn(parts[1], parts[2]);
     var main = TABS.some(function (t) { return t.r === name; });
@@ -1011,7 +1049,7 @@
       if (showBar) cb.innerHTML = '<span>' + state.cart.length + ' في السلة · ' + money(state.cart.reduce(function (s2, x) { return s2 + num(x.price); }, 0)) + '</span><span>ادفع ←</span>';
     }
     tabsEl.innerHTML = TABS.map(function (t) { return '<a href="#/' + t.r + '" class="' + (t.r === name ? 'on' : '') + '">' + ic(t.i) + t.l + '</a>'; }).join('');
-    drawQR();
+    drawQR(); drawGate();
   }
   function rerender() { var y = screen.scrollTop; route(); screen.scrollTop = y; }
   function drawQR() {
@@ -1072,6 +1110,7 @@
       if (!fb()) { toast('محتاج إنترنت عشان تسجّل دخول'); return; }
       fb().signIn().catch(function (err) { if (err && err.code !== 'auth/popup-closed-by-user' && err.code !== 'auth/cancelled-popup-request') fail(err); });
     }
+    else if (act === 'gateclose') { state.gate = false; state.gateNext = ''; drawGate(); }
     else if (act === 'signout') { fb() && fb().signOut().then(function () { location.hash = '#/home'; }); }
     else if (act === 'saveprofile') saveProfile();
     else if (act === 'item') itemTap(el.getAttribute('data-s'), v);
@@ -1107,7 +1146,7 @@
   });
 
   window.addEventListener('hashchange', route);
-  window.appBack = function () { if (cur() === 'home') return false; history.back(); return true; };
+  window.appBack = function () { if (document.getElementById('gate')) { state.gate = false; state.gateNext = ''; drawGate(); return true; } if (cur() === 'home') return false; history.back(); return true; };
 
   function onFb() { loadContent(); loadVideos(); if (window.FB.ready) loadUser(window.FB.user); }
   if (window.FB) onFb(); else window.addEventListener('fb-ready', onFb, { once: true });
