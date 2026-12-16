@@ -1,7 +1,7 @@
 // يخلّي التطبيق يفتح بسرعة ويشتغل من غير نت (نسخة الويب).
 // الملفات بتفتح فوراً من النسخة المحفوظة على الموبايل، والتحديثات بتتجاب من النت في الخلفية
 // وتظهر من الفتحة اللي بعدها. لوحة التحكم دايماً بتتجاب من النت الأول.
-const CACHE = 'capital-hse-v12';
+const CACHE = 'capital-hse-v13';
 const FILES = [
   './', './index.html', './style.css', './app.js', './data.js', './offline.html',
   './logo-full.png', './logo-full-white.png', './mark.png',
