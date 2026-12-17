@@ -91,6 +91,7 @@
     file: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/>',
     back: '<path d="M9 6l6 6-6 6"/>',
     dl: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+    share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>',
     star: '<path d="M12 2l3 6 6 1-4.5 4.5L18 20l-6-3-6 3 1.5-6.5L3 9l6-1z"/>',
     lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/>',
@@ -999,6 +1000,25 @@
     { r: 'videos', l: 'فيديوهات', i: 'play' },
     { r: 'me', l: 'حسابي', i: 'user' }
   ];
+  // ---------- مشاركة البرنامج ----------
+  var APP_URL = 'https://capitalcenter-hse.web.app';
+  var APP_TXT = 'تطبيق Capital Center HSE للسلامة والصحة المهنية: كورسات، مكتبة ملفات، أدوات سلامة ومقالات. حمّله من هنا:';
+  function shareBox(open) {
+    var g = document.getElementById('sharebox');
+    if (!open) { if (g) g.remove(); return; }
+    if (g) return;
+    g = document.createElement('div'); g.id = 'sharebox';
+    g.innerHTML = '<div data-act="shareclose" style="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:62"></div>' +
+      '<div role="dialog" aria-modal="true" aria-labelledby="sb_t" style="position:fixed;left:0;right:0;bottom:0;z-index:63;max-width:560px;margin:0 auto;background:#fff;border-radius:24px 24px 0 0;padding:22px 20px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;text-align:center">' +
+      '<img src="icon-192.png" alt="" style="width:56px;height:56px;border-radius:14px;margin:0 auto" onerror="this.remove()">' +
+      '<b id="sb_t" style="font-size:19px;color:#084523">شارك البرنامج</b>' +
+      '<div class="mut" style="font-size:14px">ابعت البرنامج لأصحابك وزمايلك في الشغل</div>' +
+      '<div class="row" style="gap:8px;border:1.5px solid #D9D2C3;border-radius:12px;padding:6px 6px 6px 12px;background:#FBF9F4"><span class="grow" dir="ltr" style="text-align:left;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + APP_URL.replace('https://', '') + '</span>' +
+      '<button class="pick" style="height:38px;padding:0 14px;font-size:13px;flex:none" data-act="copy" data-v="' + APP_URL + '">نسخ</button></div>' +
+      '<button class="btn" data-act="sharedo" style="background:#084523;color:#fff">مشاركة</button>' +
+      '<button class="btn" data-act="shareclose" style="background:transparent;color:#084523">إغلاق</button></div>';
+    document.body.appendChild(g);
+  }
   // ---------- تقييم البرنامج ----------
   var RLBL = ['', 'سيء', 'مقبول', 'كويس', 'كويس جداً', 'ممتاز'];
   function maybeRate() {
@@ -1070,9 +1090,9 @@
   document.addEventListener('click', function (e) {
     if (!isGuest()) return;
     var t = e.target.closest('a[href],[data-act]');
-    if (!t || t.closest('#gate')) return;
+    if (!t || t.closest('#gate') || t.closest('#sharebox')) return;
     var act = t.getAttribute('data-act') || '', href = t.getAttribute('href') || '';
-    if (act === 'signin' || act === 'back') return;
+    if (act === 'signin' || act === 'back' || act === 'shareapp') return;
     if (!act && (href === '#/login' || href === '#/home' || href === '#/' || href.indexOf('#/') !== 0 && href.indexOf('#') === 0)) return;
     e.preventDefault(); e.stopPropagation();
     state.gate = true;
@@ -1097,7 +1117,7 @@
       cb.classList.toggle('hidden', !showBar);
       if (showBar) cb.innerHTML = '<span>' + state.cart.length + ' في السلة · ' + money(state.cart.reduce(function (s2, x) { return s2 + num(x.price); }, 0)) + '</span><span>ادفع ←</span>';
     }
-    tabsEl.innerHTML = TABS.map(function (t) { return '<a href="#/' + t.r + '" class="' + (t.r === name ? 'on' : '') + '">' + ic(t.i) + t.l + '</a>'; }).join('');
+    tabsEl.innerHTML = TABS.map(function (t) { return (t.r === 'me' ? '<a role="button" tabindex="0" style="cursor:pointer" data-act="shareapp" aria-label="مشاركة البرنامج">' + ic('share') + 'مشاركة</a>' : '') + '<a href="#/' + t.r + '" class="' + (t.r === name ? 'on' : '') + '">' + ic(t.i) + t.l + '</a>'; }).join('');
     drawQR(); drawGate(); drawRate();
   }
   function rerender() { var y = screen.scrollTop; route(); screen.scrollTop = y; }
@@ -1169,6 +1189,9 @@
         store('cc_rated', ru.uid); state.rateOpen = false; drawRate(); toast('شكراً على تقييمك');
       }).catch(function (e) { if (e && e.code === 'permission-denied') { store('cc_rated', ru.uid); state.rateOpen = false; drawRate(); return; } el.disabled = false; el.textContent = 'إرسال التقييم'; fail(e); });
     }
+    else if (act === 'shareapp') shareBox(true);
+    else if (act === 'shareclose') shareBox(false);
+    else if (act === 'sharedo') shareIt(APP_TXT, APP_URL);
     else if (act === 'gateclose') { state.gate = false; state.gateNext = ''; drawGate(); }
     else if (act === 'signout') { fb() && fb().signOut().then(function () { location.hash = '#/home'; }); }
     else if (act === 'saveprofile') saveProfile();
@@ -1205,7 +1228,7 @@
   });
 
   window.addEventListener('hashchange', route);
-  window.appBack = function () { if (document.getElementById('ratebox')) return true; if (document.getElementById('gate')) { state.gate = false; state.gateNext = ''; drawGate(); return true; } if (cur() === 'home') return false; history.back(); return true; };
+  window.appBack = function () { if (document.getElementById('ratebox')) return true; if (document.getElementById('sharebox')) { shareBox(false); return true; } if (document.getElementById('gate')) { state.gate = false; state.gateNext = ''; drawGate(); return true; } if (cur() === 'home') return false; history.back(); return true; };
 
   function onFb() { loadContent(); loadVideos(); if (window.FB.ready) loadUser(window.FB.user); }
   if (window.FB) onFb(); else window.addEventListener('fb-ready', onFb, { once: true });
