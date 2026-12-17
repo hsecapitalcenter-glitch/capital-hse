@@ -6,7 +6,7 @@
   var screen = document.getElementById('screen');
   var tabsEl = document.getElementById('tabs');
   var state = {
-    vcat: 'all', libTab: 'files', wm: 'mbl', mbl: 20, sf: 5, wh: 'v', din: '0.5', dmm: '', ccw: 13000, cu: 'lb', cdf: '3.5', se: 500, sl: 500, sx: 1, sld: 3, sarms: 2, swires: 2, articles: null, artCats: [], artCat: 'all', mode: 'حضوري', l: 3, s: 4, w: 5, legs: 2, a: 60, swl: 5, lsf: '5', gate: false, gateNext: '',
+    vcat: 'all', libTab: 'files', wm: 'mbl', mbl: 20, sf: 5, wh: 'v', din: '0.5', dmm: '', ccw: 13000, cu: 'lb', cdf: '3.5', se: 500, sl: 500, sx: 1, sld: 3, sarms: 2, swires: 2, articles: null, artCats: [], artCat: 'all', mode: 'حضوري', l: 3, s: 4, w: 5, legs: 2, a: 60, swl: 5, lsf: '5', gate: false, gateNext: '', artSeen: {}, rStars: 0,
     user: null, profile: null, score: null, rank: null, certs: null, payments: null,
     notifs: [], daily: undefined, answered: null, board: null, receipt: '', method: 'إنستاباي', busy: false,
     cart: [], enStep: 1, cfilter: 'all', cfiles: {}, crecs: {}, batches: {}, selBatch: null, selPlan: 'full', yt: {}, certCount: (function () { try { var v = localStorage.getItem('cc_certcount'); return v === null ? null : Number(v); } catch (e) { return null; } })()
@@ -165,7 +165,7 @@
   function loadUser(u) {
     trackVisit(u);
     state.authKnown = true; try { if (u) localStorage.setItem('cc_acct', (u.displayName || 'م').charAt(0)); else localStorage.removeItem('cc_acct'); } catch (e) {}
-    state.user = u; state.profile = null; state.score = null; state.rank = null; state.certs = null; state.payments = null; state.cfiles = {}; state.crecs = {}; state.answered = null; state.daily = undefined; state.board = undefined;
+    state.user = u; state.rateOpen = false; state.rateChecked = false; state.profile = null; state.score = null; state.rank = null; state.certs = null; state.payments = null; state.cfiles = {}; state.crecs = {}; state.answered = null; state.daily = undefined; state.board = undefined;
     if (u) { state.gate = false; if (state.guestLoaded) { state.guestLoaded = false; loadContent(); } }
     var F = fb();
     if (!u || !F) { rerender(); return; }
@@ -175,6 +175,7 @@
       try { localStorage.setItem('cc_acct', (state.profile.name || u.displayName || 'م').charAt(0)); } catch (e) {}
       if (!state.profile.phone && cur() !== 'setup') location.hash = '#/setup';
       else if (state.gateNext) { var nx = state.gateNext; state.gateNext = ''; location.hash = nx; }
+      maybeRate();
       rerender();
     }).catch(fail);
     F.fs.getDoc(F.fs.doc(F.db, 'scores', u.uid)).then(function (d) { state.score = d.exists() ? d.data() : { points: 0, streak: 0 }; loadRank(); rerender(); }).catch(function () {});
@@ -596,7 +597,7 @@
       '<div class="card" style="display:flex;flex-direction:column;gap:8px"><b style="font-size:13px">WLL المكتوب في الكتالوج</b>' + numIn('ccw', state.cu === 'kg' ? 'كجم' : 'lbs') + chips('cu', [['lb', 'رطل lbs'], ['kg', 'كيلو kg']]) +
       '<b style="font-size:13px">معامل أمان المصنّع DF</b>' + chips('cdf', [['3.5', '3.5'], ['4', '4']]) + numIn('cdf', 'أو اكتبه') + hitchPick() + '</div>';
     return header('أدوات السلامة') + toolTabs('wll') + tabs + body + '<div id="calcout" data-c="wll">' + CALC.wll() + '</div>' +
-      '<button class="btn line" data-act="wa-calc" data-v="wll">شارك النتيجة على واتساب</button>';
+      '<button class="btn line" data-act="wa-calc" data-v="wll">مشاركة</button>';
   };
   S.scaffold = function () {
     return header('أدوات السلامة') + toolTabs('scaf') +
@@ -608,7 +609,7 @@
       '<b style="font-size:13px">L: المسافة من مركز الثقل الموازن لنقطة الارتكاز</b>' + numIn('sld', 'متر') +
       '<div class="grid2"><div><b style="font-size:13px">عدد الأذرع</b>' + numIn('sarms', 'ذراع', '1') + '</div><div><b style="font-size:13px">عدد الويرات</b>' + numIn('swires', 'واير', '1') + '</div></div></div>' +
       '<div id="calcout" data-c="scaf">' + CALC.scaf() + '</div>' +
-      '<button class="btn line" data-act="wa-calc" data-v="scaf">شارك النتيجة على واتساب</button>';
+      '<button class="btn line" data-act="wa-calc" data-v="scaf">مشاركة</button>';
   };
   S.tools = function () {
     var l = state.l, s = state.s, b = band(l * s), cells = '';
@@ -624,7 +625,7 @@
       '<div class="result" style="background:' + b.bg + ';color:' + b.fg + '"><div style="font-size:13px;font-weight:700">درجة الخطورة = ' + l + ' × ' + s + '</div><div style="font-size:44px;font-weight:800;line-height:1.1">' + (l * s) + '</div><div style="font-size:17px;font-weight:800">' + b.level + '</div><div style="font-size:13px;line-height:1.7">' + b.action + '</div></div>' +
       '<div class="matrix" aria-hidden="true">' + cells + '</div>' +
       '<p class="mut" style="font-size:11px">الصفوف من فوق لتحت: الشدة 5 → 1. الأعمدة: الاحتمالية 1 → 5.</p>' +
-      '<button class="btn line" data-act="wa-risk">شارك النتيجة على واتساب</button>';
+      '<button class="btn line" data-act="wa-risk">مشاركة</button>';
   };
   CALC.lift = function () {
     var legs = Number(state.legs), n = legs === 4 ? 3 : legs;
@@ -651,7 +652,7 @@
       '<b style="font-size:13px">حمل التشغيل الآمن للحبل SWL</b>' + numIn('swl', 'طن') +
       '<b style="font-size:13px">معامل الأمان SF</b>' + chips('lsf', [['4', '1:4'], ['5', '1:5'], ['7', '1:7']]) + '</div>' +
       '<div id="calcout" data-c="lift">' + CALC.lift() + '</div>' +
-      '<button class="btn line" data-act="wa-calc" data-v="lift">شارك النتيجة على واتساب</button>' +
+      '<button class="btn line" data-act="wa-calc" data-v="lift">مشاركة</button>' +
       '<p class="mut" style="font-size:11px">الشد = الوزن ÷ (عدد الأرجل × جتا نص الزاوية). الحبل بـ4 أرجل بيتحسب على 3 بس، احتياطاً. الحاسبة للتدريب، وخطة الرفع الفعلية يعتمدها شخص مختص.</p>';
   };
 
@@ -728,11 +729,12 @@
     loadArticles();
     var a = (state.articles || []).filter(function (x) { return x.id === id; })[0];
     if (!a) return header('المقالات') + (state.articles ? '<div class="card mut">المقال ده مش موجود.</div>' : spinner());
+    trackArt(a.id);
     return header('المقالات') +
       (a.cover ? '<img src="' + esc(a.cover) + '" alt="" style="width:100%;max-height:260px;object-fit:cover;border-radius:16px">' : '') +
       '<div class="card"><h1 style="font-size:20px;line-height:1.6;margin:0 0 4px">' + esc(a.title) + '</h1><span class="mut" style="font-size:12px">' + esc([a.cat, artDate(a)].filter(Boolean).join(' · ')) + '</span>' +
       '<div style="margin-top:12px;font-size:15px">' + artHtml(a.body) + '</div></div>' +
-      '<button class="btn line" data-act="artshare" data-v="' + esc(a.id) + '">شارك المقال على واتساب</button>';
+      '<button class="btn line" data-act="artshare" data-v="' + esc(a.id) + '">مشاركة</button>';
   };
   S.library = function () {
     var body = state.libTab === 'files' ? catalogList('library') : (D.questions || []).map(function (q) {
@@ -997,6 +999,53 @@
     { r: 'videos', l: 'فيديوهات', i: 'play' },
     { r: 'me', l: 'حسابي', i: 'user' }
   ];
+  // ---------- تقييم البرنامج ----------
+  var RLBL = ['', 'سيء', 'مقبول', 'كويس', 'كويس جداً', 'ممتاز'];
+  function maybeRate() {
+    var F = fb(), u = state.user;
+    if (!F || !u || !state.profile || !state.profile.phone || state.rateChecked) return;
+    if (Number(store('cc_opens') || 0) < 2 || store('cc_rated') === u.uid) return;
+    state.rateChecked = true;
+    F.fs.getDoc(F.fs.doc(F.db, 'ratings', u.uid)).then(function (d) {
+      if (d.exists()) { store('cc_rated', u.uid); return; }
+      if (state.user && state.user.uid === u.uid) { state.rateOpen = true; drawRate(); }
+    }).catch(function () { state.rateChecked = false; });
+  }
+  function drawRate() {
+    var g = document.getElementById('ratebox'), show = state.rateOpen && state.user;
+    if (!show) { if (g) g.remove(); return; }
+    if (g) return;
+    g = document.createElement('div'); g.id = 'ratebox';
+    var st = ''; for (var i = 1; i <= 5; i++) st += '<button data-act="rstar" data-v="' + i + '" aria-label="' + i + ' من 5 نجوم" style="border:0;background:none;font-size:40px;line-height:1;padding:0 3px;cursor:pointer;color:#D9D2C3">★</button>';
+    g.innerHTML = '<div style="position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:70"></div>' +
+      '<div role="dialog" aria-modal="true" aria-labelledby="r_t" style="position:fixed;z-index:71;left:16px;right:16px;top:50%;transform:translateY(-50%);max-width:440px;margin:0 auto;background:#fff;border-radius:22px;padding:22px 18px;display:flex;flex-direction:column;gap:8px">' +
+      '<b id="r_t" style="font-size:19px;color:#084523;text-align:center">قيّم البرنامج</b>' +
+      '<div dir="ltr" style="display:flex;justify-content:center" id="r_st">' + st + '</div>' +
+      '<div id="r_lbl" style="text-align:center;font-size:13px;color:#7A5600;min-height:20px">اختار عدد النجوم</div>' +
+      '<div style="border-top:1px dashed #E0D8C6;margin:4px 0"></div>' +
+      '<b style="font-size:15px;color:#084523">رأيك يهمنا</b>' +
+      '<textarea id="r_txt" maxlength="1000" placeholder="اكتب رأيك أو اقتراحك (اختياري)" style="min-height:80px;border:1.5px solid #D9D2C3;border-radius:12px;padding:10px;font-family:inherit;font-size:15px;resize:vertical"></textarea>' +
+      '<button class="btn" id="r_send" data-act="rsend" style="background:#084523;color:#fff">إرسال التقييم</button></div>';
+    document.body.appendChild(g);
+  }
+  function shareIt(text, url) {
+    var d = { title: 'Capital Center HSE', text: text }; if (url) d.url = url;
+    if (navigator.share) { navigator.share(d).catch(function () {}); return; }
+    var all = text + (url ? '\n' + url : '');
+    (navigator.clipboard ? navigator.clipboard.writeText(all) : Promise.reject()).then(function () { toast('اتنسخ، الصقه في أي مكان'); }).catch(function () { toast('مش قادر أشارك من هنا'); });
+  }
+  function trackArt(id) {
+    var F = fb(), u = state.user;
+    if (!F || !u || state.artSeen[id]) return;
+    state.artSeen[id] = 1;
+    var ref = F.fs.doc(F.db, 'artViews', id + '_' + u.uid);
+    F.fs.runTransaction(F.db, function (tx) {
+      return tx.get(ref).then(function (d) {
+        if (d.exists()) tx.update(ref, { n: (d.data().n || 0) + 1, last: F.fs.serverTimestamp() });
+        else tx.set(ref, { art: id, uid: u.uid, n: 1, first: F.fs.serverTimestamp(), last: F.fs.serverTimestamp() });
+      });
+    }).catch(function (e) { console.warn('artview', e); });
+  }
   // ---------- لازم تسجيل دخول ----------
   var OPEN = ['home', 'login', 'setup'];
   function isGuest() {
@@ -1049,7 +1098,7 @@
       if (showBar) cb.innerHTML = '<span>' + state.cart.length + ' في السلة · ' + money(state.cart.reduce(function (s2, x) { return s2 + num(x.price); }, 0)) + '</span><span>ادفع ←</span>';
     }
     tabsEl.innerHTML = TABS.map(function (t) { return '<a href="#/' + t.r + '" class="' + (t.r === name ? 'on' : '') + '">' + ic(t.i) + t.l + '</a>'; }).join('');
-    drawQR(); drawGate();
+    drawQR(); drawGate(); drawRate();
   }
   function rerender() { var y = screen.scrollTop; route(); screen.scrollTop = y; }
   function drawQR() {
@@ -1090,8 +1139,8 @@
     else if (act === 'set') { state[el.getAttribute('data-k')] = Number(v); rerender(); }
     else if (act === 'sets') { var sk = el.getAttribute('data-k'); state[sk] = v; if (sk === 'din') state.dmm = ''; rerender(); }
     else if (act === 'artcat') { state.artCat = v; rerender(); }
-    else if (act === 'artshare') { var sa = (state.articles || []).filter(function (x) { return x.id === v; })[0]; if (sa) openExt('https://wa.me/?text=' + encodeURIComponent(sa.title + '\n' + location.origin + location.pathname + '#/article/' + v)); }
-    else if (act === 'wa-calc') { var co = document.getElementById('calcout'); if (co) wa('نتيجة من أدوات السلامة في تطبيق Capital Center HSE:\n' + co.innerText.replace(/\n{2,}/g, '\n')); }
+    else if (act === 'artshare') { var sa = (state.articles || []).filter(function (x) { return x.id === v; })[0]; if (sa) shareIt(sa.title, location.origin + location.pathname + '#/article/' + v); }
+    else if (act === 'wa-calc') { var co = document.getElementById('calcout'); if (co) shareIt('نتيجة من أدوات السلامة في تطبيق Capital Center HSE:\n' + co.innerText.replace(/\n{2,}/g, '\n'), location.origin + '/'); }
     else if (act === 'method') { state.method = v; document.querySelectorAll('[data-act=method]').forEach(function (b) { b.classList.toggle('on', b === el); }); }
     else if (act === 'mode') { state.mode = v; document.querySelectorAll('[data-act=mode]').forEach(function (b) { b.classList.toggle('on', b === el); }); }
     else if (act === 'ipgo') { state.method = 'إنستاباي'; }
@@ -1109,6 +1158,16 @@
     else if (act === 'signin') {
       if (!fb()) { toast('محتاج إنترنت عشان تسجّل دخول'); return; }
       fb().signIn().catch(function (err) { if (err && err.code !== 'auth/popup-closed-by-user' && err.code !== 'auth/cancelled-popup-request') fail(err); });
+    }
+    else if (act === 'rstar') { state.rStars = Number(v); document.querySelectorAll('#r_st [data-act=rstar]').forEach(function (b) { b.style.color = Number(b.getAttribute('data-v')) <= state.rStars ? '#F2B21B' : '#D9D2C3'; }); var rl = document.getElementById('r_lbl'); if (rl) rl.textContent = RLBL[state.rStars]; }
+    else if (act === 'rsend') {
+      if (!state.rStars) { toast('اختار عدد النجوم الأول'); return; }
+      var FR = fb(), ru = state.user; if (!FR || !ru) return;
+      el.disabled = true; el.textContent = 'بيبعت…';
+      var rt = document.getElementById('r_txt');
+      FR.fs.setDoc(FR.fs.doc(FR.db, 'ratings', ru.uid), { uid: ru.uid, stars: state.rStars, text: rt ? rt.value.trim().slice(0, 1000) : '', at: FR.fs.serverTimestamp() }).then(function () {
+        store('cc_rated', ru.uid); state.rateOpen = false; drawRate(); toast('شكراً على تقييمك');
+      }).catch(function (e) { if (e && e.code === 'permission-denied') { store('cc_rated', ru.uid); state.rateOpen = false; drawRate(); return; } el.disabled = false; el.textContent = 'إرسال التقييم'; fail(e); });
     }
     else if (act === 'gateclose') { state.gate = false; state.gateNext = ''; drawGate(); }
     else if (act === 'signout') { fb() && fb().signOut().then(function () { location.hash = '#/home'; }); }
@@ -1141,18 +1200,19 @@
     }
     else if (act === 'wa-risk') {
       var sc = state.l * state.s;
-      wa('نتيجة تقييم مخاطر من تطبيق Capital Center HSE:\nالاحتمالية ' + state.l + ' × الشدة ' + state.s + ' = ' + sc + ' (' + band(sc).level + ')');
+      shareIt('نتيجة تقييم مخاطر من تطبيق Capital Center HSE:\nالاحتمالية ' + state.l + ' × الشدة ' + state.s + ' = ' + sc + ' (' + band(sc).level + ')', location.origin + '/');
     }
   });
 
   window.addEventListener('hashchange', route);
-  window.appBack = function () { if (document.getElementById('gate')) { state.gate = false; state.gateNext = ''; drawGate(); return true; } if (cur() === 'home') return false; history.back(); return true; };
+  window.appBack = function () { if (document.getElementById('ratebox')) return true; if (document.getElementById('gate')) { state.gate = false; state.gateNext = ''; drawGate(); return true; } if (cur() === 'home') return false; history.back(); return true; };
 
   function onFb() { loadContent(); loadVideos(); if (window.FB.ready) loadUser(window.FB.user); }
   if (window.FB) onFb(); else window.addEventListener('fb-ready', onFb, { once: true });
   window.addEventListener('fb-auth', function (e) { loadUser(e.detail); });
   if (!window.FB) loadVideos();
 
+  try { if (!sessionStorage.getItem('cc_sess')) { sessionStorage.setItem('cc_sess', '1'); store('cc_opens', String(Number(store('cc_opens') || 0) + 1)); } } catch (e) {}
   try { state.cart = JSON.parse(store('cc_cart') || '[]').filter(function (x) { return x.svc !== 'course'; }); } catch (e) { state.cart = []; }
   route();
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) { navigator.serviceWorker.register('sw.js').catch(function () {}); }
