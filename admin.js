@@ -592,6 +592,9 @@ V.articles = async (editId) => {
   const cd = await fs.getDoc(catsRef); let cats = cd.exists() ? (cd.data().list || []) : [];
   const qs = await fs.getDocs(fs.collection(db, 'articles'));
   const list = qs.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+  if (!users.length) await loadUsers();
+  const um = {}; users.forEach((u) => { um[u.uid] = u; });
+  const vmap = {}; (await fs.getDocs(fs.collection(db, 'artViews'))).docs.forEach((d) => { const x = d.data(); (vmap[x.art] = vmap[x.art] || []).push(x); });
   const ed = editId ? list.find((a) => a.id === editId) || null : null;
   let cover = ed?.cover || '';
   main.innerHTML = '<h1>المقالات</h1>' +
@@ -608,7 +611,7 @@ V.articles = async (editId) => {
     '<label class="row" style="gap:6px"><input type="checkbox" id="a_push"' + (ed ? '' : ' checked') + '> ابعت إشعار للناس</label></div>' +
     '<div class="row"><button class="btn green" id="a_save">حفظ</button>' + (ed ? '<button class="btn line" id="a_new">مقال جديد</button>' : '') + '</div></div>' +
     '<h2>المقالات (' + list.length + ')</h2>' +
-    (list.length ? list.map((a) => '<div class="card row" style="gap:12px">' + (a.cover ? '<img src="' + esc(a.cover) + '" alt="" style="width:70px;height:50px;object-fit:cover;border-radius:8px">' : '') + '<div class="grow"><b>' + esc(a.title) + '</b><div class="mut">' + esc([a.cat, a.createdAt?.seconds ? new Date(a.createdAt.seconds * 1000).toLocaleDateString('ar-EG') : ''].filter(Boolean).join(' · ')) + '</div></div>' + (a.status === 'draft' ? '<span class="badge" style="background:#F4EFE4;color:#5E5E5E">مسودة</span>' : '<span class="badge">منشور</span>') + '<button class="btn line" data-edit="' + a.id + '">تعديل</button><button class="btn red" data-delart="' + a.id + '">حذف</button></div>').join('') : '<div class="card mut">لسه مفيش مقالات.</div>');
+    (list.length ? list.map((a) => '<div class="card row" style="gap:12px">' + (a.cover ? '<img src="' + esc(a.cover) + '" alt="" style="width:70px;height:50px;object-fit:cover;border-radius:8px">' : '') + '<div class="grow"><b>' + esc(a.title) + '</b><div class="mut">' + esc([a.cat, a.createdAt?.seconds ? new Date(a.createdAt.seconds * 1000).toLocaleDateString('ar-EG') : ''].filter(Boolean).join(' · ')) + '</div></div>' + (a.status === 'draft' ? '<span class="badge" style="background:#F4EFE4;color:#5E5E5E">مسودة</span>' : '<span class="badge">منشور</span>') + '<span class="badge" style="background:#E9F3EC;color:#084523">' + (vmap[a.id] || []).length + ' شخص · ' + (vmap[a.id] || []).reduce((t, x) => t + (x.n || 0), 0) + ' مرة</span>' + ((vmap[a.id] || []).length ? '<button class="btn line" data-views="' + a.id + '">عرض الأسامي</button>' : '') + '<button class="btn line" data-edit="' + a.id + '">تعديل</button><button class="btn red" data-delart="' + a.id + '">حذف</button></div><div class="card" id="av_' + a.id + '" style="display:none"></div>').join('') : '<div class="card mut">لسه مفيش مقالات.</div>');
   const saveCats = async () => { await fs.setDoc(catsRef, { list: cats }); };
   $('#c_add').onclick = async () => { const v = $('#c_new').value.trim(); if (!v) return; if (cats.includes(v)) { toast('القسم ده موجود'); return; } cats.push(v); try { await saveCats(); toast('اتضاف القسم'); show('articles', editId); } catch (e) { fail(e); } };
   main.querySelectorAll('[data-delcat]').forEach((b) => b.onclick = async () => { const c = cats[+b.dataset.delcat]; if (!confirm('تمسح قسم "' + c + '"؟ المقالات اللي فيه هتفضل موجودة من غير قسم.')) return; cats.splice(+b.dataset.delcat, 1); try { await saveCats(); show('articles', editId); } catch (e) { fail(e); } });
@@ -640,8 +643,41 @@ V.articles = async (editId) => {
       show('articles');
     } catch (e) { fail(e); }
   };
+  main.querySelectorAll('[data-views]').forEach((b) => b.onclick = () => {
+    const box = $('#av_' + CSS.escape(b.dataset.views));
+    if (box.style.display !== 'none') { box.style.display = 'none'; b.textContent = 'عرض الأسامي'; return; }
+    const vs = (vmap[b.dataset.views] || []).slice().sort((x, y) => (y.last?.seconds || 0) - (x.last?.seconds || 0));
+    box.innerHTML = '<div style="display:flex;flex-direction:column;gap:4px">' + vs.map((x) => { const u = um[x.uid] || {}; return '<div class="row" style="gap:10px"><b class="grow">' + esc(u.name || u.email || '—') + '</b><span dir="ltr">' + esc(u.phone || '') + '</span><span class="mut">' + esc(fmtAt(x.last)) + '</span><span class="badge">' + (x.n || 1) + ' مرة</span></div>'; }).join('') + '</div>';
+    box.style.display = ''; b.textContent = 'إخفاء';
+  });
   main.querySelectorAll('[data-edit]').forEach((b) => b.onclick = () => { show('articles', b.dataset.edit); });
   main.querySelectorAll('[data-delart]').forEach((b) => b.onclick = async () => { if (!confirm('تمسح المقال ده نهائياً؟')) return; try { await fs.deleteDoc(fs.doc(db, 'articles', b.dataset.delart)); show('articles'); } catch (e) { fail(e); } });
+};
+
+// ---------- التقييمات ----------
+V.ratings = async () => {
+  if (!users.length) await loadUsers();
+  const um = {}; users.forEach((u) => { um[u.uid] = u; });
+  const rs = (await fs.getDocs(fs.collection(db, 'ratings'))).docs.map((d) => d.data()).sort((a, b) => (b.at?.seconds || 0) - (a.at?.seconds || 0));
+  const avg = rs.length ? rs.reduce((s, r) => s + (r.stars || 0), 0) / rs.length : 0;
+  const stars = (n) => '<span style="color:#BA7517;letter-spacing:1px;white-space:nowrap">' + '★'.repeat(n) + '<span style="color:#D9D2C3">' + '★'.repeat(5 - n) + '</span></span>';
+  const box = (l, v) => '<div class="card" style="text-align:center;padding:14px"><div class="mut">' + l + '</div><div style="font-size:26px;font-weight:800;color:#084523">' + v + '</div></div>';
+  let f = 0;
+  const draw = () => {
+    const shown = rs.filter((r) => !f || r.stars === f);
+    main.innerHTML = '<h1>التقييمات</h1>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">' + box('متوسط التقييم', rs.length ? avg.toFixed(1) + ' ★' : '—') + box('عدد اللي قيّموا', rs.length) + '</div>' +
+      '<div class="card">' + [5, 4, 3, 2, 1].map((n) => { const c = rs.filter((r) => r.stars === n).length, p = rs.length ? Math.round(c / rs.length * 100) : 0;
+        return '<div class="row" style="gap:10px">' + stars(n) + '<div class="grow" style="height:10px;background:#F0EBE0;border-radius:6px;overflow:hidden"><div style="height:100%;width:' + p + '%;background:#E3B341"></div></div><span style="min-width:60px">' + c + ' (' + p + '%)</span></div>'; }).join('') + '</div>' +
+      '<div class="row" style="gap:6px;flex-wrap:wrap"><span class="mut">عرض:</span>' + [0, 5, 4, 3, 2, 1].map((n) => '<button class="btn ' + (f === n ? 'green' : 'line') + '" data-rf="' + n + '">' + (n ? n + ' ★' : 'الكل') + '</button>').join('') +
+      '<div class="grow"></div>' + (shown.length ? '<button class="btn line" id="r_csv">تنزيل Excel (CSV)</button>' : '') + '</div>' +
+      '<div class="card scroll" style="padding:0"><table class="tbl"><thead><tr><th scope="col">الاسم</th><th scope="col">الموبايل</th><th scope="col">النجوم</th><th scope="col">الرأي</th><th scope="col">التاريخ</th></tr></thead><tbody>' +
+      (shown.length ? shown.map((r) => { const u = um[r.uid] || {}; return '<tr><th scope="row" style="color:#1B1B1B">' + esc(u.name || u.email || '—') + '</th><td dir="ltr" style="text-align:right">' + esc(u.phone || '') + '</td><td>' + stars(r.stars || 0) + '</td><td style="white-space:pre-wrap;min-width:180px">' + (r.text ? esc(r.text) : '<span class="mut">—</span>') + '</td><td>' + esc(fmtAt(r.at)) + '</td></tr>'; }).join('')
+        : '<tr><td colspan="5" class="mut">لسه محدش قيّم.</td></tr>') + '</tbody></table></div>';
+    main.querySelectorAll('[data-rf]').forEach((b) => b.onclick = () => { f = +b.dataset.rf; draw(); });
+    if ($('#r_csv')) $('#r_csv').onclick = () => dlCsv('ratings.csv', ['الاسم', 'الموبايل', 'الإيميل', 'النجوم', 'الرأي', 'التاريخ'], shown.map((r) => { const u = um[r.uid] || {}; return [u.name, u.phone, u.email, r.stars, r.text, fmtAt(r.at)]; }));
+  };
+  draw();
 };
 
 // ---------- التواصل والدفع والمدربين ----------
