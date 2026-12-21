@@ -688,29 +688,30 @@ V.game = async () => {
   const gs = (await fs.getDocs(fs.collection(db, 'gameStats'))).docs.map((d) => d.data()).sort((a, b) => (b.last?.seconds || 0) - (a.last?.seconds || 0));
   const tot = (k) => gs.reduce((s, g) => s + (g[k] || 0), 0);
   const done = tot('done'), nlv = Object.keys(GAME_LV).length;
+  const pct = (c, a) => a ? Math.round(c / a * 100) + '%' : '—';
   const box = (l, v) => '<div class="card" style="text-align:center;padding:14px"><div class="mut">' + l + '</div><div style="font-size:26px;font-weight:800;color:#084523">' + v + '</div></div>';
   const stars = (n) => '<span style="color:#BA7517;white-space:nowrap">' + '★'.repeat(n) + '<span style="color:#D9D2C3">' + '★'.repeat(3 - n) + '</span></span>';
   main.innerHTML = '<h1>اللعبة</h1>' +
-    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px">' + box('لاعب', gs.length) + box('مرة لعب', tot('plays')) + box('متوسط النجوم لكل ليفل', done ? (tot('stars') / done).toFixed(1) + ' ★' : '—') + box('مرة خسارة', tot('losses')) + '</div>' +
+    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px">' + box('لاعب', gs.length) + box('مرة لعب', tot('plays')) + box('متوسط النجوم لكل ليفل', done ? (tot('stars') / done).toFixed(1) + ' ★' : '—') + box('مرة خسارة', tot('losses')) + box('صح من أول مرة', pct(tot('qc'), tot('qa'))) + '</div>' +
     '<div class="row"><div class="grow mut">دوس على اسم أي لاعب عشان تشوف تفاصيل كل ليفل.</div>' + (gs.length ? '<button class="btn line" id="g_csv">تنزيل Excel (CSV)</button>' : '') + '</div>' +
-    '<div class="card scroll" style="padding:0"><table class="tbl"><thead><tr><th scope="col">اللاعب</th><th scope="col">الموبايل</th><th scope="col">ليفلات خلّصها</th><th scope="col">نجوم</th><th scope="col">لعب</th><th scope="col">كسب</th><th scope="col">خسر</th><th scope="col">آخر مرة</th></tr></thead><tbody>' +
+    '<div class="card scroll" style="padding:0"><table class="tbl"><thead><tr><th scope="col">اللاعب</th><th scope="col">الموبايل</th><th scope="col">ليفلات خلّصها</th><th scope="col">نجوم</th><th scope="col">صح من أول مرة</th><th scope="col">لعب</th><th scope="col">كسب</th><th scope="col">خسر</th><th scope="col">آخر مرة</th></tr></thead><tbody>' +
     (gs.length ? gs.map((g) => { const u = um[g.uid] || {};
-      return '<tr><th scope="row"><button class="btn line" style="padding:4px 10px" data-g="' + esc(g.uid) + '">' + esc(u.name || u.email || '—') + '</button></th><td dir="ltr" style="text-align:right">' + esc(u.phone || '') + '</td><td>' + (g.done || 0) + ' من ' + nlv + '</td><td style="color:#BA7517"><b>' + (g.stars || 0) + ' ★</b></td><td>' + (g.plays || 0) + '</td><td>' + (g.wins || 0) + '</td><td>' + (g.losses || 0) + '</td><td>' + esc(fmtAt(g.last)) + '</td></tr>' +
-        '<tr id="gd_' + esc(g.uid) + '" style="display:none"><td colspan="8"></td></tr>'; }).join('')
-      : '<tr><td colspan="8" class="mut">لسه محدش لعب.</td></tr>') + '</tbody></table></div>';
+      return '<tr><th scope="row"><button class="btn line" style="padding:4px 10px" data-g="' + esc(g.uid) + '">' + esc(u.name || u.email || '—') + '</button></th><td dir="ltr" style="text-align:right">' + esc(u.phone || '') + '</td><td>' + (g.done || 0) + ' من ' + nlv + '</td><td style="color:#BA7517"><b>' + (g.stars || 0) + ' ★</b></td><td>' + pct(g.qc || 0, g.qa || 0) + (g.qa ? ' <span class="mut">(' + (g.qc || 0) + ' من ' + g.qa + ')</span>' : '') + '</td><td>' + (g.plays || 0) + '</td><td>' + (g.wins || 0) + '</td><td>' + (g.losses || 0) + '</td><td>' + esc(fmtAt(g.last)) + '</td></tr>' +
+        '<tr id="gd_' + esc(g.uid) + '" style="display:none"><td colspan="9"></td></tr>'; }).join('')
+      : '<tr><td colspan="9" class="mut">لسه محدش لعب.</td></tr>') + '</tbody></table></div>';
   main.querySelectorAll('[data-g]').forEach((b) => b.onclick = () => {
     const row = $('#gd_' + CSS.escape(b.dataset.g)), cell = row.firstElementChild;
     if (row.style.display !== 'none') { row.style.display = 'none'; return; }
     const g = gs.find((x) => x.uid === b.dataset.g) || {}, lv = g.lv || {};
     const ids = Object.keys(GAME_LV).filter((k) => lv[k]);
-    cell.innerHTML = ids.length ? '<table class="tbl" style="background:#FBF9F4"><thead><tr><th scope="col">الليفل</th><th scope="col">أحسن نجوم</th><th scope="col">لعب</th><th scope="col">كسب</th><th scope="col">خسر</th></tr></thead><tbody>' +
-      ids.map((k) => '<tr><th scope="row" style="color:#1B1B1B">' + GAME_LV[k] + '</th><td>' + stars(lv[k].b || 0) + '</td><td>' + (lv[k].p || 0) + '</td><td>' + (lv[k].w || 0) + '</td><td>' + (lv[k].l || 0) + '</td></tr>').join('') + '</tbody></table>' : '<span class="mut">مفيش تفاصيل.</span>';
+    cell.innerHTML = ids.length ? '<table class="tbl" style="background:#FBF9F4"><thead><tr><th scope="col">الليفل</th><th scope="col">أحسن نجوم</th><th scope="col">صح من أول مرة</th><th scope="col">لعب</th><th scope="col">كسب</th><th scope="col">خسر</th></tr></thead><tbody>' +
+      ids.map((k) => '<tr><th scope="row" style="color:#1B1B1B">' + GAME_LV[k] + '</th><td>' + stars(lv[k].b || 0) + '</td><td>' + pct(lv[k].qc || 0, lv[k].qa || 0) + '</td><td>' + (lv[k].p || 0) + '</td><td>' + (lv[k].w || 0) + '</td><td>' + (lv[k].l || 0) + '</td></tr>').join('') + '</tbody></table>' : '<span class="mut">مفيش تفاصيل.</span>';
     row.style.display = '';
   });
   if ($('#g_csv')) $('#g_csv').onclick = () => {
     const rows = [];
-    gs.forEach((g) => { const u = um[g.uid] || {}; Object.keys(GAME_LV).forEach((k) => { const e = (g.lv || {})[k]; if (e) rows.push([u.name, u.phone, u.email, GAME_LV[k], e.b || 0, e.p || 0, e.w || 0, e.l || 0, fmtAt(g.last)]); }); });
-    dlCsv('game.csv', ['الاسم', 'الموبايل', 'الإيميل', 'الليفل', 'أحسن نجوم', 'لعب', 'كسب', 'خسر', 'آخر مرة لعب'], rows);
+    gs.forEach((g) => { const u = um[g.uid] || {}; Object.keys(GAME_LV).forEach((k) => { const e = (g.lv || {})[k]; if (e) rows.push([u.name, u.phone, u.email, GAME_LV[k], e.b || 0, pct(e.qc || 0, e.qa || 0), e.p || 0, e.w || 0, e.l || 0, fmtAt(g.last)]); }); });
+    dlCsv('game.csv', ['الاسم', 'الموبايل', 'الإيميل', 'الليفل', 'أحسن نجوم', 'صح من أول مرة', 'لعب', 'كسب', 'خسر', 'آخر مرة لعب'], rows);
   };
 };
 
