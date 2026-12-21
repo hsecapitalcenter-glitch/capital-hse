@@ -132,6 +132,36 @@ var KEY = 'cc_game_scaf_v1';
 var prog = {}; try { prog = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
 function saveProg() { try { localStorage.setItem(KEY, JSON.stringify(prog)); } catch (e) {} }
 
+/* ---------- حفظ التقدّم والإحصائيات على الحساب ---------- */
+function fbu() { return window.FB && window.FB.ready && window.FB.user ? window.FB : null; }
+function rec(id, kind, stars) {
+  var F = fbu(); if (!F) return;
+  var ref = F.fs.doc(F.db, 'gameStats', F.user.uid);
+  F.fs.runTransaction(F.db, function (tx) {
+    return tx.get(ref).then(function (snap) {
+      var d = snap.exists() ? snap.data() : { uid: F.user.uid, plays: 0, wins: 0, losses: 0, stars: 0, done: 0, lv: {} };
+      var lv = d.lv || {}, e = lv[id] || { p: 0, w: 0, l: 0, b: 0 };
+      if (kind === 'p') { e.p++; d.plays = (d.plays || 0) + 1; }
+      if (kind === 'w') { e.w++; d.wins = (d.wins || 0) + 1; e.b = Math.max(e.b || 0, stars || 0); }
+      if (kind === 'l') { e.l++; d.losses = (d.losses || 0) + 1; }
+      lv[id] = e; d.lv = lv;
+      d.stars = 0; d.done = 0; Object.keys(lv).forEach(function (k) { d.stars += lv[k].b || 0; if (lv[k].b) d.done++; });
+      d.last = F.fs.serverTimestamp();
+      tx.set(ref, { uid: F.user.uid, plays: d.plays || 0, wins: d.wins || 0, losses: d.losses || 0, stars: d.stars, done: d.done, last: d.last, lv: d.lv });
+    });
+  }).catch(function (e) { console.warn('gameStats', e); });
+}
+function syncProg() {
+  var F = fbu(); if (!F) return;
+  F.fs.getDoc(F.fs.doc(F.db, 'gameStats', F.user.uid)).then(function (snap) {
+    if (!snap.exists()) return;
+    var lv = snap.data().lv || {}, ch = false;
+    Object.keys(lv).forEach(function (k) { if ((lv[k].b || 0) > (prog[k] || 0)) { prog[k] = lv[k].b; ch = true; } });
+    if (ch) { saveProg(); if (document.getElementById('home').classList.contains('on')) home(); }
+  }).catch(function () {});
+}
+window.addEventListener('fb-auth', function (e) { if (!e.detail) { try { localStorage.removeItem('cc_acct'); } catch (x) {} location.replace('/#/home'); return; } syncProg(); });
+
 /* ---------- القطع: الشكل في الدرج ---------- */
 var ICON = {
   sole: '<rect x="6" y="24" width="40" height="9" rx="1" fill="#A0702F"/><line x1="10" y1="28" x2="42" y2="28" stroke="#7A5420"/>',
@@ -218,26 +248,30 @@ function distToSlot(s, px, py) {
 
 /* ---------- القرارات (أسئلة وسط الشغل) ---------- */
 var DEC = {
-  led: { q: 'هتربط العرضية الطولية في القائم بأنهي وصلة؟', o: [
-    ['وصلة زاوية قائمة', 'Right-angle (double) coupler', 1, 'صح. دي الوصلة الشايلة للحمل بين القائم والعرضية الطولية.'],
-    ['وصلة دوّارة', 'Swivel coupler', 0, 'غلط. الدوّارة معمولة للدعامات المايلة، ومش بتتحمل زي الزاوية القائمة في الوصلات الأساسية.'],
-    ['وصلة بوتلوج', 'Putlog coupler', 0, 'غلط. البوتلوج بتمسك العرضية العرضية بس، ومش معمولة تشيل حمل القائم.']] },
+  led: { q: 'هتربط العرضية الطولية في القائم بإيه؟', o: [
+    ['وصلة', 'Sleeve coupler', 0, 'غلط. الوصلة بتوصّل ماسورتين في بعض بالطول، ومش معمولة تربط العرضية في القائم.'],
+    ['كلبس ثابت', 'Right-angle (fixed) coupler', 1, 'صح. الكلبس الثابت (الزاوية القائمة) هو اللي بيشيل الحمل بين القائم والعرضية الطولية.'],
+    ['كلبس متحرك', 'Swivel coupler', 0, 'غلط. الكلبس المتحرك (الدوّار) معمول للدعامات المايلة، ومش بيتحمل زي الكلبس الثابت في الوصلات الأساسية.']] },
   tra: { q: 'العرضية العرضية اللي شايلة الألواح بتتربط في العرضية الطولية بإيه؟', o: [
-    ['وصلة بوتلوج', 'Putlog coupler', 1, 'صح. البوتلوج معمولة تمسك العرضية العرضية فوق العرضية الطولية.'],
+    ['كلبس بوتلوج', 'Putlog coupler', 1, 'صح. كلبس البوتلوج معمول يمسك العرضية العرضية فوق العرضية الطولية.'],
     ['تتسند عليها من غير ربط', 'No coupler', 0, 'غلط. من غير ربط ممكن تتزحلق وتقع بالألواح واللي واقف عليها.'],
-    ['وصلة دوّارة', 'Swivel coupler', 0, 'غلط. الدوّارة للدعامات المايلة، مش للعرضيات.']] },
-  brc: { q: 'الدعامة المايلة بتتربط بأنهي وصلة؟', o: [
-    ['وصلة دوّارة', 'Swivel coupler', 1, 'صح. الدوّارة بتتلف لأي زاوية، فبتمسك الماسورة المايلة.'],
-    ['وصلة زاوية قائمة', 'Right-angle coupler', 0, 'غلط. الزاوية القائمة بتمسك على 90 درجة بس، ومش هتركب على ماسورة مايلة.'],
-    ['تتسند من غير وصلة', 'No coupler', 0, 'غلط. الدعامة لازم تكون مربوطة كويس عشان تمنع السقالة إنها تتزق جنب وتقع.']] },
+    ['كلبس متحرك', 'Swivel coupler', 0, 'غلط. الكلبس المتحرك للدعامات المايلة، مش للعرضيات.']] },
+  brc: { q: 'الدعامة المايلة بتتربط بإيه؟', o: [
+    ['كلبس متحرك', 'Swivel coupler', 1, 'صح. الكلبس المتحرك بيتلف لأي زاوية، فبيمسك الماسورة المايلة.'],
+    ['كلبس ثابت', 'Right-angle (fixed) coupler', 0, 'غلط. الكلبس الثابت بيمسك على 90 درجة بس، ومش هيركب على ماسورة مايلة.'],
+    ['تتسند من غير كلبس', 'No coupler', 0, 'غلط. الدعامة لازم تكون مربوطة كويس عشان تمنع السقالة إنها تتزق جنب وتقع.']] },
   brd: { q: 'طرف لوح المنصة يطلع قد إيه بعد آخر عرضية؟', o: [
-    ['حوالي 1 سم', '≈ 10 mm', 0, 'غلط. قصير جداً، واللوح ممكن يتزحزح ويقع من على العرضية.'],
-    ['حوالي 10 سم', '≈ 100 mm', 1, 'صح. يطلع مسافة تمنعه يتزحلق (حوالي 5 سم على الأقل)، ومش أكتر من حوالي 4 أضعاف سُمك اللوح عشان ما يقلبش.'],
-    ['حوالي 40 سم', '≈ 400 mm', 0, 'غلط. ده اسمه "لوح مصيدة" (Trap board): لو حد داس على الطرف اللوح يقلب بيه.']] },
+    ['10 سم', '≈ 100 mm', 0, 'غلط. أقل من الحد الأدنى (15 سم حسب OSHA)، واللوح ممكن يتزحزح ويقع من على العرضية.'],
+    ['30 سم', '≈ 300 mm', 1, 'صح. حسب OSHA طرف اللوح يطلع من 15 لـ30 سم بعد العرضية، عشان ما يتزحلقش وفي نفس الوقت ما يقلبش.'],
+    ['40 سم', '≈ 400 mm', 0, 'غلط. أكتر من 30 سم، وده اسمه "لوح مصيدة" (Trap board): لو حد داس على الطرف اللوح يقلب بيه.']] },
   top: { q: 'الدرابزين العلوي يبقى على ارتفاع قد إيه من أرضية المنصة؟', o: [
-    ['حوالي 70 سم', '≈ 0.7 m', 0, 'غلط. واطي، واللي واقف ممكن يتقلب من فوقه.'],
-    ['حوالي متر', '≈ 0.95 – 1.15 m', 1, 'صح. المعايير بتطلب حوالي متر (تقريباً من 95 سم لـ 1.15 م)، ومعاه درابزين أوسط في النص.'],
-    ['حوالي 1.5 متر', '≈ 1.5 m', 0, 'غلط. عالي زيادة وبيسيب فراغ كبير تحته ممكن حد يقع منه.']] },
+    ['70 سم', '≈ 0.70 m', 0, 'غلط. واطي جداً، واللي واقف ممكن يتقلب من فوقه.'],
+    ['90 سم', '≈ 0.90 m', 0, 'غلط. أوطى من المطلوب. OSHA بتطلب الدرابزين العلوي من 97 سم لـ1.14 م.'],
+    ['1.10 متر', '≈ 1.10 m', 1, 'صح. في حدود OSHA (من 97 سم لـ1.14 م)، ومعاه درابزين أوسط في النص.']] },
+  mid: { q: 'الدرابزين الأوسط يبقى على ارتفاع قد إيه من أرضية المنصة؟', o: [
+    ['30 سم', '≈ 0.30 m', 0, 'غلط. واطي، وبيسيب فراغ كبير بينه وبين الدرابزين العلوي ممكن حد يعدّي منه.'],
+    ['40 سم', '≈ 0.40 m', 0, 'غلط. مش في النص، والفراغ اللي فوقه كبير.'],
+    ['55 سم', '≈ 0.55 m', 1, 'صح. في نص المسافة تقريباً بين أرضية المنصة والدرابزين العلوي (1.10 م)، عشان ما يبقاش فيه فراغ كبير حد يقع منه.']] },
   toe: { q: 'لوح الحافة (Toe board) لازمته إيه؟', o: [
     ['يمنع العِدد والمواد تقع على اللي تحت', 'Stops falling objects', 1, 'صح. وبيمنع كمان رجل العامل تتزحلق برّه المنصة.'],
     ['بيسند ألواح المنصة', 'Supports boards', 0, 'غلط. الألواح بتتسند على العرضيات، مش على لوح الحافة.'],
@@ -262,7 +296,7 @@ var DEC = {
   cl_led: { q: 'طرف العرضية (Blade) في الكاب لوك بيتركّب فين؟', o: [
     ['في الكاس السفلي الملحوم على القائم', 'Bottom (fixed) cup', 1, 'صح. الطرف بيقعد في الكاس السفلي، وبعدين الكاس العلوي ينزل عليه ويتقفل.'],
     ['فوق الكاس العلوي', 'Above the top cup', 0, 'غلط. لازم يكون جوه الكاس السفلي، وإلا الكاس العلوي مش هيقفل عليه والعرضية تفضل سايبة.'],
-    ['بكلابس على القائم', 'Coupler', 0, 'غلط. ده نظام المواسير والوصلات. في الكاب لوك العرضيات بتتقفل في الكاسات من غير كلابسات.']] },
+    ['بكلابس على القائم', 'Coupler', 0, 'غلط. ده نظام المواسير والكلابسات. في الكاب لوك العرضيات بتتقفل في الكاسات من غير كلابسات.']] },
   cl_lock: { q: 'إزاي تقفل الكاس العلوي صح؟', o: [
     ['تنزّله على أطراف العرضيات وتلفّه وتخبطه بالشاكوش لحد ما يقفل', 'Rotate and hammer tight', 1, 'صح. الكاس لازم ينزل ويتلف ويتخبط لحد ما يمسك كل الأطراف كويس.'],
     ['تنزّله بإيدك وخلاص', 'By hand only', 0, 'غلط. لو ما اتخبطش ممكن يتفك مع الاهتزاز والعرضية تطلع من مكانها.'],
@@ -364,7 +398,7 @@ function makeSys(o) {
 }
 
 var TYPES = [
-  { id: 'tf', n: 'مواسير ووصلات', e: 'Tube & Fitting', d: 'مواسير وكلابسات. أكتر نوع منتشر، وكل وصلة بتتركّب وتتربط بإيدك.' },
+  { id: 'tf', n: 'مواسير وكلابسات', e: 'Tube & Fitting', d: 'مواسير وكلابسات. أكتر نوع منتشر، وكل وصلة بتتركّب وتتربط بإيدك.' },
   { id: 'cl', n: 'كاب لوك', e: 'Cuplock', d: 'قوائم فيها كاسات كل نص متر، والعرضيات بتتقفل فيها بخبطة شاكوش.' },
   { id: 'rl', n: 'رنج لوك', e: 'Ringlock', d: 'قوائم فيها حلقات بـ8 فتحات كل نص متر، والعرضيات والدعامات بتتقفل فيها بخوابير.' }
 ];
@@ -377,11 +411,11 @@ var SYSP = function (k) {
     ['top', 'درابزين علوي', 'Guardrail'], ['mid', 'درابزين أوسط', 'Mid-rail'], ['toe', 'لوح حافة', 'Toe board'], ['lad', 'سلم', 'Ladder'], ['tag', 'كارت الفحص', 'Scafftag']];
 };
 var LEVELS = [
-  { id: 'tf1', type: 'tf', hints: true, vb: '0 90 400 350', kind: 'build', title: 'ابني أول سقالة', sub: 'سقالة مواسير ووصلات · دورين (4 م)',
+  { id: 'tf1', type: 'tf', hints: true, vb: '0 90 400 350', kind: 'build', title: 'ابني أول سقالة', sub: 'سقالة مواسير وكلابسات · دورين (4 م)',
     intro: ['ركّب السقالة من الأرض لفوق بالترتيب الصح.', 'اسحب القطعة من تحت وحطها في مكانها، أو دوس عليها وبعدين دوس على مكانها.', 'كل غلطة بتاخد قلب. 3 غلطات والسقالة تقع.', 'السقالة دي ارتفاعها 4 م وقاعدتها 1.25 م (أقل من 4 أضعاف)، فمش محتاجة ربط في المبنى.'],
     build: function () { return makeTF({ lifts: [300, 200] }); },
     pieces: [['sole', 'لوح قاعدة', 'Sole board'], ['base', 'قاعدة معدنية', 'Base plate'], ['std', 'قائم رأسي', 'Standard'], ['led', 'عرضية طولية', 'Ledger'], ['tra', 'عرضية عرضية', 'Transom'], ['brc', 'دعامة مايلة', 'Brace'], ['brd', 'لوح منصة', 'Board'], ['top', 'درابزين علوي', 'Guardrail'], ['mid', 'درابزين أوسط', 'Mid-rail'], ['toe', 'لوح حافة', 'Toe board'], ['lad', 'سلم', 'Ladder'], ['tag', 'كارت الفحص', 'Scafftag']] },
-  { id: 'tf2', type: 'tf', slope: 16, jack: true, kind: 'build', title: 'أرض مايلة وارتفاع 6 م', sub: 'مواسير ووصلات · 3 أدوار + ربط في المبنى',
+  { id: 'tf2', type: 'tf', slope: 16, jack: true, kind: 'build', title: 'أرض مايلة وارتفاع 6 م', sub: 'مواسير وكلابسات · 3 أدوار + ربط في المبنى',
     intro: ['من الليفل ده الأماكن مش هتنوّر: لازم تعرف كل قطعة بتتركّب فين لوحدك.', 'الأرض ناحية اليمين أوطى، فلازم تختار القاعدة المناسبة وتظبط الميزان.', 'السقالة أعلى، فهتحتاج تفكر في الربط في المبنى.', 'خلي بالك: فيه في الدرج حاجة ممنوعة تتحط تحت السقالة.'],
     build: function () { return makeTF({ lifts: [300, 200, 100], jack: true, slope: 16, ties: [1, 2] }); },
     pieces: [['sole', 'لوح قاعدة', 'Sole board'], ['brick', 'طوب', 'Bricks', 'bad'], ['jack', 'قاعدة قابلة للضبط', 'Base jack'], ['std', 'قائم رأسي', 'Standard'], ['led', 'عرضية طولية', 'Ledger'], ['tra', 'عرضية عرضية', 'Transom'], ['brc', 'دعامة مايلة', 'Brace'], ['brd', 'لوح منصة', 'Board'], ['top', 'درابزين علوي', 'Guardrail'], ['mid', 'درابزين أوسط', 'Mid-rail'], ['toe', 'لوح حافة', 'Toe board'], ['lad', 'سلم', 'Ladder'], ['tie', 'ربط بالمبنى', 'Tie'], ['tag', 'كارت الفحص', 'Scafftag']],
@@ -583,7 +617,7 @@ function finishBuild() {
   done = true; sel = null; draw(); tray();
   var end = function () {
     var secs = Math.round((Date.now() - startT) / 1000), stars = hearts;
-    prog[L.id] = Math.max(prog[L.id] || 0, stars); saveProg();
+    prog[L.id] = Math.max(prog[L.id] || 0, stars); saveProg(); rec(L.id, 'w', stars);
     endCard(stars, 'السقالة آمنة ومفحوصة!', 'الوقت ' + fmtT(secs) + ' · ' + (3 - hearts) + ' غلطة');
   };
   say('🎉 السقالة خلصت والعامل طلع عليها بأمان.', 'ok');
@@ -593,7 +627,7 @@ function collapse() {
   done = true; L.failed = true; sel = null; tray(); $('#extra').innerHTML = '';
   var g = document.getElementById('scaf');
   if (g) { g.style.transformOrigin = '300px ' + G + 'px'; g.style.transformBox = 'view-box'; g.classList.add('fall'); requestAnimationFrame(function () { g.style.transform = 'rotate(-24deg) translateY(30px)'; g.style.opacity = '.35'; }); }
-  say('💥 السقالة وقعت!', 'bad');
+  say('💥 السقالة وقعت!', 'bad'); rec(L.id, 'l');
   setTimeout(function () { endCard(0, 'السقالة وقعت!', 'في الحقيقة الغلط في التركيب ممكن يوقّع السقالة باللي عليها.'); }, 1500);
 }
 function fmtT(s) { return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
@@ -613,9 +647,9 @@ function endCard(stars, title, sub, extra) {
 var DEFSETS = {};
 var DEFECTS = DEFSETS.tf = [
   { id: 'sole', x: 70, y: 392, r: 26, t: 'القاعدة على التربة من غير لوح قاعدة', w: 'القائم ممكن يغرز في الأرض والسقالة تميل. لازم لوح قاعدة تحت كل قاعدة.' },
-  { id: 'coup', x: 166, y: 300, r: 24, t: 'وصلة ناقصة: العرضية الطولية مش مربوطة في القائم', w: 'العرضية سايبة ومش شايلة. كل وصلة لازم تكون موجودة ومربوطة كويس.' },
+  { id: 'coup', x: 166, y: 300, r: 24, t: 'كلبس ناقص: العرضية الطولية مش مربوطة في القائم', w: 'العرضية سايبة ومش شايلة. كل كلبس لازم يكون موجود ومربوط كويس.' },
   { id: 'brc', x: 222, y: 290, r: 44, t: 'دعامة مايلة ناقصة في الفتحة اليمين', w: 'من غير دعامات السقالة ممكن تتزق جنب وتقع (Sway).' },
-  { id: 'trap', x: 300, y: 190, r: 24, t: 'لوح مصيدة: طرف اللوح طالع زيادة', w: 'لو حد داس على الطرف اللوح يقلب. الطرف يطلع حوالي 5 لـ15 سم بس.' },
+  { id: 'trap', x: 300, y: 190, r: 24, t: 'لوح مصيدة: طرف اللوح طالع زيادة', w: 'لو حد داس على الطرف اللوح يقلب. حسب OSHA الطرف يطلع من 15 لـ30 سم بس.' },
   { id: 'mid', x: 222, y: 170, r: 28, t: 'درابزين أوسط ناقص في الفتحة اليمين', w: 'الفراغ تحت الدرابزين العلوي كبير، وممكن حد يقع منه.' },
   { id: 'toe', x: 118, y: 186, r: 24, t: 'لوح حافة ناقص في الفتحة الشمال', w: 'العِدد والمواد ممكن تقع على اللي تحت.' },
   { id: 'lad', x: 38, y: 206, r: 26, t: 'السلم مش طالع فوق المنصة', w: 'لازم يطلع حوالي متر فوق المنصة عشان العامل يمسك فيه.' }
@@ -711,7 +745,7 @@ function endInspect() {
       if (!ok) mistakes.push(why.replace(/^غلط\.\s*/, ''));
       var stars = (n === L.defects.length ? 3 : n >= 5 ? 2 : n >= 3 ? 1 : 0) - (ok ? 0 : 1); stars = Math.max(0, stars);
       L.defects.forEach(function (d) { if (!found[d.id]) mistakes.push('فاتك: ' + d.t + '. ' + d.w); });
-      prog[L.id] = Math.max(prog[L.id] || 0, stars); saveProg();
+      prog[L.id] = Math.max(prog[L.id] || 0, stars); saveProg(); rec(L.id, stars ? 'w' : 'l', stars);
       close();
       setTimeout(function () { endCard(stars, ok ? 'قرار صح!' : 'القرار محتاج مراجعة', 'لقيت ' + n + ' من ' + L.defects.length + ' عيوب', '<div class="why ' + (ok ? 'ok' : 'bad') + '">' + why + '</div>'); }, 200);
     };
@@ -754,12 +788,13 @@ function start(def) {
   }
   var h = '<h2>' + def.title + '</h2><p style="color:#5A645D;margin-top:0">' + def.sub + '</p><ul>' + def.intro.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul><button class="btn" id="go">ابدأ</button>';
   open(h);
-  $('#go').onclick = function () { close(); startT = Date.now(); if (def.kind === 'inspect') { tick(true); timer = setInterval(function () { tick(); }, 1000); } };
+  $('#go').onclick = function () { close(); startT = Date.now(); rec(def.id, 'p'); if (def.kind === 'inspect') { tick(true); timer = setInterval(function () { tick(); }, 1000); } };
 }
 $('#bk').onclick = home;
 home();
 window.__game = { defects: function (k) { return DEFSETS[k]; }, target: function (t) { var s = L.slots.filter(function (x) { return x.type === t && !placed[x.id]; })[0]; if (!s) return null; var c = slotCenter(s), p = sv.createSVGPoint(); p.x = c[0]; p.y = c[1]; p = p.matrixTransform(sv.getScreenCTM()); return [p.x, p.y]; }, LEVELS: LEVELS, DEC: DEC, state: function () { return { placed: placed, hearts: hearts, found: found, done: done, mistakes: mistakes }; } };
 })();
 </script>
+<script type="module" src="fb.js"></script>
 </body>
 </html>
