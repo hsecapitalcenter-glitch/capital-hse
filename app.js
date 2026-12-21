@@ -91,6 +91,7 @@
     file: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/>',
     back: '<path d="M9 6l6 6-6 6"/>',
     dl: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+    game: '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10.5v3M5.5 12h3"/><circle cx="15.5" cy="11" r="1"/><circle cx="17.5" cy="13.5" r="1"/>',
     share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>',
     star: '<path d="M12 2l3 6 6 1-4.5 4.5L18 20l-6-3-6 3 1.5-6.5L3 9l6-1z"/>',
     lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
@@ -290,7 +291,8 @@
       '<div class="row" style="gap:8px"><button class="btn gold" data-act="wa">اسأل على واتساب</button><button class="btn ghost" data-act="platform">ابدأ التقييم</button></div></section>' +
       pushCard() + '<a class="card row" href="#/daily" style="background:#FFF7E0;border:1.5px solid #E3B341">' + ic('q', '#7A5600', 30) + '<div class="grow"><b style="font-size:15px;color:#7A5600">سؤال اليوم</b><div class="mut">جاوب واكسب نقط وادخل ترتيب الشهر</div></div></a>' +
       '<div class="grid3" style="gap:8px">' + stats.map(function (s) { return '<div class="stat"><b>' + esc(s[0]) + '</b><span>' + esc(s[1]) + '</span></div>'; }).join('') + '</div>' +
-      '<h2>وصول سريع</h2><a class="tile" href="#/articles" style="flex-direction:row;align-items:center;gap:12px;margin-bottom:10px">' + ic('file', '#084523', 26) + '<span class="grow"><b style="display:block">المقالات</b><span>مقالات في السلامة والصحة المهنية</span></span></a><div class="grid2">' +
+      '<h2>وصول سريع</h2><a class="tile" href="#/articles" style="flex-direction:row;align-items:center;gap:12px;margin-bottom:10px">' + ic('file', '#084523', 26) + '<span class="grow"><b style="display:block">المقالات</b><span>مقالات في السلامة والصحة المهنية</span></span></a>' +
+      '<a class="tile" href="game.html" style="flex-direction:row;align-items:center;gap:12px;margin-bottom:10px">' + ic('game', '#084523', 26) + '<span class="grow"><b style="display:block">لعبة السيفتي</b><span>ابني وافحص السقالات بنفسك زي الموقع</span></span></a><div class="grid2">' +
       '<a class="tile" href="#/courses">' + ic('book', '#084523', 26) + '<b>الكورسات</b><span>اشترك في الدفعة الجاية</span></a>' +
       '<button class="tile" style="border:0;text-align:right" data-act="platform">' + ic('check', '#084523', 26) + '<b>منصة التقييم</b><span>اختبر مستواك واعرف درجتك</span></button>' +
       '<a class="tile" href="#/videos">' + ic('play', '#084523', 26) + '<b>خمسينة HSE</b><span>' + (fresh ? fresh + ' فيديو جديد' : 'فيديوهات الـ5 دقايق') + '</span></a>' +
