@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#084523">
+<title>لعبة السيفتي · السقالات</title>
+<link rel="icon" href="icon-192.png">
+<script>try { if (!localStorage.getItem('cc_acct')) location.replace('/#/home'); } catch (e) {}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--g:#084523;--g2:#0E6B3A;--gold:#F2B21B;--bg:#F4EFE4;--ink:#1B1B1B;--mut:#5A645D;--line:#E4DDCC;--red:#B3261E}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:Cairo,"Noto Sans Arabic",sans-serif;overscroll-behavior:none}
+button{font-family:inherit;cursor:pointer}
+.scr{display:none;min-height:100%;flex-direction:column}
+.scr.on{display:flex}
+/* level select */
+.top{background:var(--g);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 18px}
+.top h1{margin:0;font-size:22px}
+.out{display:inline-flex;align-items:center;gap:6px;color:#fff;text-decoration:none;font-size:13px;font-weight:700;background:rgba(255,255,255,.14);border-radius:20px;padding:6px 12px;margin-bottom:10px}
+.top p{margin:4px 0 0;color:#CFDCD4;font-size:13px}
+.chap{margin:14px 14px 4px;font-size:15px;font-weight:800;color:var(--g);display:flex;align-items:center;gap:8px}
+.chap small{font-weight:600;color:var(--mut);font-size:12px}
+.lvl{display:flex;gap:12px;align-items:center;background:#fff;border-radius:16px;margin:8px 14px;padding:12px;border:1.5px solid var(--line);text-align:right;width:calc(100% - 28px)}
+.lvl .n{width:46px;height:46px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;background:var(--g);color:var(--gold)}
+.lvl.lock{opacity:.5}.lvl.lock .n{background:#9AA39D;color:#fff}
+.lvl b{display:block;font-size:15px}
+.lvl span{font-size:12px;color:var(--mut)}
+.lvl .st{margin-inline-start:auto;color:var(--gold);font-size:18px;letter-spacing:1px;white-space:nowrap}
+.lvl .st i{color:#D9D2C3;font-style:normal}
+.types{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:12px}
+.types button{border:0;border-radius:12px;padding:8px 2px;background:#0E5A31;color:#CFDCD4;font-size:13px;font-weight:700;line-height:1.35;min-height:48px}
+.types button small{display:block;font-size:10px;font-weight:600;direction:ltr}
+.types button[aria-selected=true]{background:var(--gold);color:var(--g)}
+.tdesc{margin:12px 16px 2px;font-size:13px;color:var(--mut);line-height:1.7}
+.soon{margin:8px 14px;padding:12px;border-radius:14px;border:1.5px dashed #CFC6B2;color:var(--mut);font-size:13px;text-align:center}
+/* play */
+.hud{background:var(--g);color:#fff;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;display:flex;align-items:center;gap:8px}
+.hud .bk{background:rgba(255,255,255,.14);border:0;color:#fff;width:36px;height:36px;border-radius:50%;font-size:18px;flex:none}
+.hud .tt{flex:1;min-width:0}
+.hud .tt b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hud .tt span{font-size:11px;color:#CFDCD4}
+.hud .lv{font-size:17px;letter-spacing:1px;white-space:nowrap}
+.hud .tm{font-weight:800;color:var(--gold);font-size:15px;min-width:44px;text-align:center}
+.pbar{height:5px;background:#0B5A2F}.pbar i{display:block;height:100%;width:0;background:var(--gold);transition:width .3s}
+.stage{position:relative;flex:1;min-height:0;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;background:linear-gradient(#BFDDF0,#E3EFF6)}
+.stage svg{width:100%;height:100%;max-height:62vh;display:block;touch-action:none}
+.msg{margin:6px 8px 0;border-radius:12px;padding:8px 12px;font-size:13.5px;line-height:1.65;background:#fff;min-height:46px;border:1.5px solid var(--line)}
+.msg.ok{background:#E9F3EC;color:#0E5A31;border-color:#B9DCC4}
+.msg.bad{background:#FBE6E3;color:#8C1D18;border-color:#F0B9B2}
+.msg.info{background:#FFF7E0;color:#6B4A00;border-color:#F0DCA0}
+.tray{display:flex;gap:8px;overflow-x:auto;padding:8px 8px calc(10px + env(safe-area-inset-bottom));scrollbar-width:none}
+.tray::-webkit-scrollbar{display:none}
+.pc{flex:none;width:86px;background:#fff;border:2px solid var(--line);border-radius:14px;padding:6px 4px 5px;text-align:center;position:relative;touch-action:pan-x;user-select:none;-webkit-user-select:none}
+.pc svg{width:52px;height:40px;display:block;margin:0 auto 2px;pointer-events:none}
+.pc .nm{font-size:11px;font-weight:700;line-height:1.3;display:block;pointer-events:none}
+.pc .en{font-size:9px;color:var(--mut);direction:ltr;display:block;pointer-events:none}
+.pc .ct{position:absolute;top:-7px;left:-5px;background:var(--g);color:#fff;font-size:11px;font-weight:800;border-radius:10px;padding:0 7px;line-height:20px;pointer-events:none}
+.pc.sel{border-color:var(--gold);box-shadow:0 0 0 3px rgba(242,178,27,.35)}
+.pc.done{opacity:.35}
+.ghost{position:fixed;z-index:50;pointer-events:none;transform:translate(-50%,-60%);opacity:.92}
+.slot-hint{animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:.35}50%{opacity:.9}}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+.shake{animation:shake .35s}
+@keyframes pop{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
+.placed{animation:pop .25s ease-out;transform-box:fill-box;transform-origin:center}
+.fall{transition:transform 1.6s cubic-bezier(.5,0,.9,.6),opacity 1.6s}
+/* modal */
+.mod{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.5);display:none;align-items:flex-end;justify-content:center}
+.mod.on{display:flex}
+.card{background:#fff;width:100%;max-width:560px;border-radius:24px 24px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto;animation:up .25s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.card h2{margin:0 0 6px;font-size:19px;color:var(--g)}
+.card p{margin:4px 0;font-size:14px;line-height:1.8}
+.card ul{margin:6px 0 10px;padding-inline-start:20px;font-size:13.5px;line-height:1.9}
+.opt{display:block;width:100%;text-align:right;background:#FBF9F4;border:2px solid var(--line);border-radius:14px;padding:11px 12px;margin:8px 0;font-size:14px;font-weight:600;color:var(--ink)}
+.opt small{display:block;font-weight:400;color:var(--mut);font-size:11px;direction:ltr;text-align:right}
+.opt.no{border-color:#F0B9B2;background:#FBE6E3;color:#8C1D18}
+.opt:disabled{opacity:.75}
+.why{border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.75;margin-top:6px}
+.why.bad{background:#FBE6E3;color:#8C1D18}.why.ok{background:#E9F3EC;color:#0E5A31}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:13px;font-size:15px;font-weight:800;margin-top:10px;background:var(--g);color:#fff}
+.btn.ln{background:transparent;color:var(--g);border:2px solid var(--g)}
+.btn.gd{background:var(--gold);color:var(--g)}
+.stars{font-size:46px;color:var(--gold);text-align:center;letter-spacing:6px;margin:4px 0}
+.stars i{color:#E2DCCD;font-style:normal}
+.les{background:#FBF9F4;border-radius:12px;padding:8px 12px;margin:6px 0;font-size:13px;line-height:1.75}
+.les b{color:#8C1D18}
+.tags{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.tags button{border:0;border-radius:12px;padding:14px 4px;font-weight:800;font-size:14px;color:#fff}
+.lvlpanel{background:#fff;border-radius:14px;padding:10px 12px;margin:6px 8px 0;border:1.5px solid var(--line)}
+.lvlpanel input{width:100%;accent-color:var(--g)}
+.tip{font-size:12px;color:var(--mut);text-align:center;margin-top:2px}
+</style>
+</head>
+<body>
+
+<!-- اختيار الليفل -->
+<section class="scr on" id="home">
+  <div class="top"><a class="out" href="/#/home">→ رجوع للبرنامج</a><h1>لعبة السيفتي · السقالات</h1><p>اختار نوع السقالة اللي هتشتغل بيه</p><div class="types" id="types" role="tablist" aria-label="نوع السقالة"></div></div>
+  <p class="tdesc" id="tdesc"></p>
+  <div id="lvls"></div>
+  <div class="soon">فريم · برج متحرك · معلّقة · كابولية<br>جايين في التحديثات الجاية</div>
+</section>
+
+<!-- اللعب -->
+<section class="scr" id="play">
+  <div class="hud">
+    <button class="bk" id="bk" aria-label="رجوع لليفلات">→</button>
+    <div class="tt"><b id="ht"></b><span id="hs"></span></div>
+    <div class="tm" id="tm" hidden></div>
+    <div class="lv" id="hl" aria-label="القلوب"></div>
+  </div>
+  <div class="pbar"><i id="pb"></i></div>
+  <div class="stage" id="stage"><svg id="sv" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" role="img" aria-label="منطقة الشغل"></svg></div>
+  <div id="extra"></div>
+  <div class="msg info" id="msg" role="status" aria-live="polite"></div>
+  <div class="tray" id="tray"></div>
+</section>
+
+<div class="mod" id="mod" role="dialog" aria-modal="true"><div class="card" id="mc"></div></div>
+
+<script>
+(function () {
+'use strict';
+var $ = function (s) { return document.querySelector(s); };
+var G = 400, WALL = 330;
+var KEY = 'cc_game_scaf_v1';
+var prog = {}; try { prog = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+function saveProg() { try { localStorage.setItem(KEY, JSON.stringify(prog)); } catch (e) {} }
+
+/* ---------- القطع: الشكل في الدرج ---------- */
+var ICON = {
+  sole: '<rect x="6" y="24" width="40" height="9" rx="1" fill="#A0702F"/><line x1="10" y1="28" x2="42" y2="28" stroke="#7A5420"/>',
+  base: '<rect x="12" y="28" width="28" height="6" fill="#555"/><rect x="23" y="10" width="6" height="18" fill="#777"/>',
+  jack: '<rect x="12" y="30" width="28" height="5" fill="#555"/><rect x="24" y="6" width="4" height="24" fill="#888"/><g stroke="#444"><line x1="22" y1="10" x2="30" y2="12"/><line x1="22" y1="15" x2="30" y2="17"/><line x1="22" y1="20" x2="30" y2="22"/></g><rect x="19" y="17" width="14" height="5" rx="1" fill="#E3B341"/>',
+  brick: '<rect x="8" y="16" width="36" height="16" fill="#B5543A"/><line x1="8" y1="24" x2="44" y2="24" stroke="#7A3424"/><line x1="26" y1="16" x2="26" y2="24" stroke="#7A3424"/>',
+  std: '<rect x="23" y="2" width="6" height="36" fill="#8796A0"/>',
+  led: '<rect x="2" y="17" width="48" height="6" fill="#9AA8B2"/><rect x="2" y="15" width="6" height="10" fill="#E3B341"/><rect x="44" y="15" width="6" height="10" fill="#E3B341"/>',
+  tra: '<rect x="18" y="12" width="16" height="16" fill="#5E6B74"/><circle cx="26" cy="20" r="4" fill="#9AA8B2"/>',
+  brc: '<line x1="6" y1="36" x2="46" y2="4" stroke="#6D7C87" stroke-width="5"/>',
+  brd: '<rect x="2" y="15" width="48" height="10" rx="1" fill="#C08A3E"/><line x1="2" y1="20" x2="50" y2="20" stroke="#9C6B30"/>',
+  top: '<rect x="2" y="12" width="48" height="5" fill="#E3B341"/><text x="26" y="34" text-anchor="middle" font-size="10" fill="#6B4A00">1 m</text>',
+  mid: '<rect x="2" y="18" width="48" height="5" fill="#EBC45E"/><text x="26" y="36" text-anchor="middle" font-size="9" fill="#6B4A00">½</text>',
+  toe: '<rect x="2" y="16" width="48" height="10" fill="#E36414"/>',
+  lad: '<g stroke="#2F6FA6" stroke-width="3"><line x1="16" y1="38" x2="20" y2="2"/><line x1="32" y1="38" x2="36" y2="2"/></g><g stroke="#2F6FA6" stroke-width="2"><line x1="17" y1="30" x2="33" y2="30"/><line x1="18" y1="20" x2="34" y2="20"/><line x1="19" y1="10" x2="35" y2="10"/></g>',
+  tie: '<line x1="4" y1="20" x2="40" y2="20" stroke="#A32D2D" stroke-width="5"/><rect x="40" y="10" width="8" height="20" fill="#8A8178"/>',
+  tag: '<rect x="14" y="4" width="24" height="32" rx="3" fill="#0E6B3A"/><text x="26" y="26" text-anchor="middle" font-size="16" fill="#fff">✓</text>',
+  std_cl: '<rect x="23" y="2" width="6" height="36" fill="#8796A0"/><path d="M19 12h14l-2 4h-10zM19 24h14l-2 4h-10z" fill="#185FA5"/>',
+  std_rl: '<rect x="23" y="2" width="6" height="36" fill="#8796A0"/><ellipse cx="26" cy="13" rx="11" ry="3.5" fill="#D85A30"/><ellipse cx="26" cy="27" rx="11" ry="3.5" fill="#D85A30"/>',
+  led_cl: '<rect x="4" y="17" width="44" height="6" fill="#9AA8B2"/><rect x="0" y="15" width="7" height="10" fill="#3C4A52"/><rect x="45" y="15" width="7" height="10" fill="#3C4A52"/>',
+  led_rl: '<rect x="6" y="17" width="40" height="6" fill="#9AA8B2"/><rect x="0" y="13" width="7" height="14" fill="#5E5E5E"/><rect x="45" y="13" width="7" height="14" fill="#5E5E5E"/><rect x="2" y="5" width="3" height="10" fill="#2C2C2C"/><rect x="47" y="5" width="3" height="10" fill="#2C2C2C"/>',
+  hammer: '<rect x="24" y="12" width="5" height="26" rx="2" fill="#9C6B30"/><rect x="12" y="4" width="28" height="10" rx="2" fill="#5E5E5E"/>',
+  wire: '<path d="M6 30C14 6 22 34 30 10S44 26 46 12" stroke="#8A8A8A" stroke-width="2.5" fill="none"/>',
+  nail: '<rect x="24" y="8" width="4" height="28" fill="#9AA3AA"/><rect x="18" y="6" width="16" height="4" rx="1" fill="#6E7880"/>'
+};
+
+/* ---------- رسم القطع على المسرح ---------- */
+function rect(x, y, w, h, f, ex) { return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + f + '"' + (ex || '') + '/>'; }
+function line(x1, y1, x2, y2, s, w) { return '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + s + '" stroke-width="' + w + '" stroke-linecap="round"/>'; }
+var DRAW = {
+  sole: function (s) { return rect(s.x - 20, s.g - 6, 40, 6, '#A0702F') + line(s.x - 17, s.g - 3, s.x + 17, s.g - 3, '#7A5420', 1); },
+  base: function (s) { return rect(s.x - 11, s.g - 12, 22, 6, '#555') + rect(s.x - 3, s.g - 20, 6, 8, '#777'); },
+  jack: function (s, L) { var e = L.jackExt ? (L.jackExt[s.i] || 0) : 0; return rect(s.x - 11, s.g - 12, 22, 6, '#555') + rect(s.x - 2, s.g - 22 - e, 4, 10 + e, '#888') + rect(s.x - 7, s.g - 20 - e, 14, 5, '#E3B341'); },
+  std: function (s) { return stdShape(s.x, s.top, L.stdBottom(s.i)); },
+  lock: function (s) { return L.sys === 'cl' ? cup(s.x, s.y - 10, '#0C447C') : rect(s.x - 2, s.y - 11, 4, 9, '#2C2C2C'); },
+  led: function (s) { var o = rect(s.x1, s.y - 3, s.x2 - s.x1, 6, '#9AA8B2'); if (!L.sys) return o + rect(s.x1 - 5, s.y - 5, 8, 10, '#E3B341') + rect(s.x2 - 3, s.y - 5, 8, 10, '#E3B341'); if (L.sys === 'cl') return o + rect(s.x1 + 2, s.y - 4, 7, 8, '#3C4A52') + rect(s.x2 - 9, s.y - 4, 7, 8, '#3C4A52'); return o + rect(s.x1 + 3, s.y - 6, 7, 12, '#5E5E5E') + rect(s.x2 - 10, s.y - 6, 7, 12, '#5E5E5E'); },
+  tra: function (s) { return rect(s.x - 7, s.y - 7, 14, 14, '#5E6B74') + '<circle cx="' + s.x + '" cy="' + s.y + '" r="3" fill="#B7C2CA"/>'; },
+  brc: function (s) { return line(s.x1, s.y1, s.x2, s.y2, '#6D7C87', 5) + '<circle cx="' + s.x1 + '" cy="' + s.y1 + '" r="4" fill="#E3B341"/><circle cx="' + s.x2 + '" cy="' + s.y2 + '" r="4" fill="#E3B341"/>'; },
+  brd: function (s) { return rect(s.x1, s.y - 11, s.x2 - s.x1, 8, '#C08A3E') + line(s.x1 + 2, s.y - 7, s.x2 - 2, s.y - 7, '#9C6B30', 1); },
+  top: function (s) { return rect(s.x1, s.y - 52, s.x2 - s.x1, 5, '#E3B341'); },
+  mid: function (s) { return rect(s.x1, s.y - 30, s.x2 - s.x1, 5, '#EBC45E'); },
+  toe: function (s) { return rect(s.x1, s.y - 20, s.x2 - s.x1, 9, '#E36414'); },
+  lad: function (s) {
+    var o = line(s.x1, s.y1, s.x2, s.y2, '#2F6FA6', 3) + line(s.x1 + 14, s.y1, s.x2 + 14, s.y2, '#2F6FA6', 3);
+    for (var k = 1; k < 12; k++) { var t = k / 12, yy = s.y1 + (s.y2 - s.y1) * t, xx = s.x1 + (s.x2 - s.x1) * t; if (yy > s.y2 + 4) o += line(xx, yy, xx + 14, yy, '#2F6FA6', 2); }
+    return o;
+  },
+  tie: function (s) { return line(s.x, s.y, WALL + 4, s.y, '#A32D2D', 5) + rect(WALL, s.y - 8, 8, 16, '#6E655C'); },
+  tag: function (s) { return line(s.x, s.y - 26, s.x, s.y - 18, '#333', 1.5) + rect(s.x - 12, s.y - 18, 24, 30, '#0E6B3A', ' rx="3"') + '<text x="' + s.x + '" y="' + (s.y + 3) + '" text-anchor="middle" font-size="15" fill="#fff">✓</text>'; }
+};
+function cup(x, y, f, ex) { return '<path d="M' + (x - 8) + ' ' + y + ' L' + (x + 8) + ' ' + y + ' L' + (x + 6) + ' ' + (y + 6) + ' L' + (x - 6) + ' ' + (y + 6) + 'Z" fill="' + f + '"' + (ex || '') + '/>'; }
+function stdShape(x, top, bot) {
+  var o = rect(x - 3, top, 6, bot - top, '#8796A0');
+  if (L && L.sys) for (var y = G - 25; y > top + 4; y -= 25) { if (y > bot - 2) continue; o += L.sys === 'cl' ? cup(x, y, '#185FA5') : '<ellipse cx="' + x + '" cy="' + y + '" rx="9" ry="3" fill="#D85A30"/>'; }
+  return o;
+}
+function unlockedMark(s) { return L.sys === 'cl' ? cup(s.x, s.y - 24, '#378ADD', ' stroke="#E24B4A" stroke-width="1.6"') : rect(s.x - 2, s.y - 25, 4, 14, '#2C2C2C', ' stroke="#E24B4A" stroke-width="1.4"'); }
+var HINT = function (s) {
+  var c = 'stroke="#F2B21B" stroke-width="2.5" stroke-dasharray="5 4" fill="rgba(242,178,27,.12)"';
+  if (s.type === 'std') return '<rect class="slot-hint" x="' + (s.x - 7) + '" y="' + s.top + '" width="14" height="' + (s.g - 14 - s.top) + '" rx="4" ' + c + '/>';
+  if (s.type === 'brc' || s.type === 'lad') { var x1 = s.x1, y1 = s.y1, x2 = s.x2, y2 = s.y2; return '<line class="slot-hint" x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="#F2B21B" stroke-width="10" stroke-dasharray="6 5" stroke-linecap="round"/>'; }
+  if (s.x1 !== undefined) { var yy = s.type === 'top' ? s.y - 56 : s.type === 'mid' ? s.y - 34 : s.type === 'toe' ? s.y - 24 : s.type === 'brd' ? s.y - 14 : s.y - 8; return '<rect class="slot-hint" x="' + s.x1 + '" y="' + yy + '" width="' + (s.x2 - s.x1) + '" height="14" rx="4" ' + c + '/>'; }
+  if (s.type === 'tie') return '<rect class="slot-hint" x="' + s.x + '" y="' + (s.y - 8) + '" width="' + (WALL + 8 - s.x) + '" height="16" rx="4" ' + c + '/>';
+  if (s.type === 'lock') return '<circle class="slot-hint" cx="' + s.x + '" cy="' + s.y + '" r="13" ' + c + '/>';
+  if (s.type === 'tra') return '<rect class="slot-hint" x="' + (s.x - 11) + '" y="' + (s.y - 11) + '" width="22" height="22" rx="4" ' + c + '/>';
+  if (s.type === 'tag') return '<rect class="slot-hint" x="' + (s.x - 15) + '" y="' + (s.y - 20) + '" width="30" height="36" rx="4" ' + c + '/>';
+  return '<rect class="slot-hint" x="' + (s.x - 22) + '" y="' + (s.g - 24) + '" width="44" height="26" rx="5" ' + c + '/>';
+};
+function slotCenter(s) {
+  if (s.type === 'std') return [s.x, (s.top + s.g) / 2];
+  if (s.type === 'brc' || s.type === 'lad') return [(s.x1 + s.x2) / 2, (s.y1 + s.y2) / 2];
+  if (s.x1 !== undefined) { var yy = s.type === 'top' ? s.y - 50 : s.type === 'mid' ? s.y - 28 : s.type === 'toe' ? s.y - 16 : s.type === 'brd' ? s.y - 7 : s.y; return [(s.x1 + s.x2) / 2, yy]; }
+  if (s.type === 'tie') return [(s.x + WALL) / 2, s.y];
+  if (s.type === 'tag') return [s.x, s.y - 4];
+  if (s.type === 'tra' || s.type === 'lock') return [s.x, s.y];
+  return [s.x, s.g - 10];
+}
+function distToSlot(s, px, py) {
+  if (s.type === 'std') { var dy = py < s.top ? s.top - py : py > s.g ? py - s.g : 0; return Math.hypot(px - s.x, dy); }
+  if (s.type === 'brc' || s.type === 'lad') { var ax = s.x1, ay = s.y1, bx = s.x2, by = s.y2, t = ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / ((bx - ax) * (bx - ax) + (by - ay) * (by - ay)); t = Math.max(0, Math.min(1, t)); return Math.hypot(px - (ax + t * (bx - ax)), py - (ay + t * (by - ay))); }
+  if (s.x1 !== undefined || s.type === 'tie') { var c = slotCenter(s), x1 = s.x1 !== undefined ? s.x1 : s.x, x2 = s.x2 !== undefined ? s.x2 : WALL, dx = px < x1 ? x1 - px : px > x2 ? px - x2 : 0; return Math.hypot(dx, py - c[1]); }
+  var c2 = slotCenter(s); return Math.hypot(px - c2[0], py - c2[1]);
+}
+
+/* ---------- القرارات (أسئلة وسط الشغل) ---------- */
+var DEC = {
+  led: { q: 'هتربط العرضية الطولية في القائم بأنهي وصلة؟', o: [
+    ['وصلة زاوية قائمة', 'Right-angle (double) coupler', 1, 'صح. دي الوصلة الشايلة للحمل بين القائم والعرضية الطولية.'],
+    ['وصلة دوّارة', 'Swivel coupler', 0, 'غلط. الدوّارة معمولة للدعامات المايلة، ومش بتتحمل زي الزاوية القائمة في الوصلات الأساسية.'],
+    ['وصلة بوتلوج', 'Putlog coupler', 0, 'غلط. البوتلوج بتمسك العرضية العرضية بس، ومش معمولة تشيل حمل القائم.']] },
+  tra: { q: 'العرضية العرضية اللي شايلة الألواح بتتربط في العرضية الطولية بإيه؟', o: [
+    ['وصلة بوتلوج', 'Putlog coupler', 1, 'صح. البوتلوج معمولة تمسك العرضية العرضية فوق العرضية الطولية.'],
+    ['تتسند عليها من غير ربط', 'No coupler', 0, 'غلط. من غير ربط ممكن تتزحلق وتقع بالألواح واللي واقف عليها.'],
+    ['وصلة دوّارة', 'Swivel coupler', 0, 'غلط. الدوّارة للدعامات المايلة، مش للعرضيات.']] },
+  brc: { q: 'الدعامة المايلة بتتربط بأنهي وصلة؟', o: [
+    ['وصلة دوّارة', 'Swivel coupler', 1, 'صح. الدوّارة بتتلف لأي زاوية، فبتمسك الماسورة المايلة.'],
+    ['وصلة زاوية قائمة', 'Right-angle coupler', 0, 'غلط. الزاوية القائمة بتمسك على 90 درجة بس، ومش هتركب على ماسورة مايلة.'],
+    ['تتسند من غير وصلة', 'No coupler', 0, 'غلط. الدعامة لازم تكون مربوطة كويس عشان تمنع السقالة إنها تتزق جنب وتقع.']] },
+  brd: { q: 'طرف لوح المنصة يطلع قد إيه بعد آخر عرضية؟', o: [
+    ['حوالي 1 سم', '≈ 10 mm', 0, 'غلط. قصير جداً، واللوح ممكن يتزحزح ويقع من على العرضية.'],
+    ['حوالي 10 سم', '≈ 100 mm', 1, 'صح. يطلع مسافة تمنعه يتزحلق (حوالي 5 سم على الأقل)، ومش أكتر من حوالي 4 أضعاف سُمك اللوح عشان ما يقلبش.'],
+    ['حوالي 40 سم', '≈ 400 mm', 0, 'غلط. ده اسمه "لوح مصيدة" (Trap board): لو حد داس على الطرف اللوح يقلب بيه.']] },
+  top: { q: 'الدرابزين العلوي يبقى على ارتفاع قد إيه من أرضية المنصة؟', o: [
+    ['حوالي 70 سم', '≈ 0.7 m', 0, 'غلط. واطي، واللي واقف ممكن يتقلب من فوقه.'],
+    ['حوالي متر', '≈ 0.95 – 1.15 m', 1, 'صح. المعايير بتطلب حوالي متر (تقريباً من 95 سم لـ 1.15 م)، ومعاه درابزين أوسط في النص.'],
+    ['حوالي 1.5 متر', '≈ 1.5 m', 0, 'غلط. عالي زيادة وبيسيب فراغ كبير تحته ممكن حد يقع منه.']] },
+  toe: { q: 'لوح الحافة (Toe board) لازمته إيه؟', o: [
+    ['يمنع العِدد والمواد تقع على اللي تحت', 'Stops falling objects', 1, 'صح. وبيمنع كمان رجل العامل تتزحلق برّه المنصة.'],
+    ['بيسند ألواح المنصة', 'Supports boards', 0, 'غلط. الألواح بتتسند على العرضيات، مش على لوح الحافة.'],
+    ['شكل وعلامة بس', 'Decoration', 0, 'غلط. ده جزء أساسي من الحماية، وناقصه مخالفة.']] },
+  lad: { q: 'السلم لازم يطلع فوق أرضية المنصة قد إيه؟', o: [
+    ['يوصل للمنصة بالظبط', 'Flush with platform', 0, 'غلط. العامل مش هيلاقي حاجة يمسكها وهو بيطلع على المنصة أو بينزل منها.'],
+    ['حوالي متر', '≈ 1 m', 1, 'صح. حوالي متر فوق المنصة عشان يمسك فيه وهو بيطلع وينزل، والسلم يكون مربوط ومش بيتحرك.'],
+    ['حوالي 20 سم', '≈ 0.2 m', 0, 'غلط. مش كفاية عشان يمسك فيه بأمان.']] },
+  tie: { q: 'السقالة دي ارتفاعها 6 م وعرض قاعدتها 1.25 م. لازم تتربط في المبنى؟', o: [
+    ['أيوه، لازم تتربط', 'Tie required', 1, 'صح. لو الارتفاع أكتر من 4 أضعاف أصغر عرض للقاعدة لازم تتربط أو تتسند (6 ÷ 1.25 = 4.8).'],
+    ['لأ، تقيلة وتقف لوحدها', 'Free-standing', 0, 'غلط. النسبة 4.8 أكبر من 4، يعني ممكن تميل وتقع مع الهوا أو الحمل.'],
+    ['تتربط بحبل في أي حاجة', 'Rope', 0, 'غلط. الربط بيكون بمثبتات ووصلات معمولة لكده في المبنى، مش حبل.']] },
+  jack: { q: 'الأرض مش مستوية. هتستخدم إيه تحت القائم؟', o: [
+    ['قاعدة قابلة للضبط', 'Adjustable base jack', 1, 'صح. بتضبط ارتفاعها لحد ما السقالة تبقى مستوية، وتحتها لوح قاعدة.'],
+    ['طوب أو بلوك', 'Bricks', 0, 'غلط. ممنوع. الطوب ممكن يتكسر تحت الحمل والسقالة تقع.'],
+    ['قاعدة ثابتة وخلاص', 'Fixed base plate', 0, 'غلط. هتبقى السقالة مايلة، والحمل هيزقها ناحية الميل.']] },
+  tag: { q: 'السقالة خلصت. مين يعلّق الكارت الأخضر؟', o: [
+    ['شخص مؤهل بعد ما يفحصها', 'Competent person', 1, 'صح. لازم شخص مؤهل يفحصها قبل أول استخدام، وبعد أي تعديل أو ظروف جوية صعبة، وعلى فترات منتظمة.'],
+    ['أي عامل من اللي ركّبوها', 'Any worker', 0, 'غلط. الفحص لازم شخص مؤهل ومدرّب.'],
+    ['مش لازم كارت لو شكلها كويس', 'No tag', 0, 'غلط. من غير كارت ساري محدش يطلع، والكارت بيقول للناس إن السقالة اتفحصت.']] },
+  cl_tra: null, cl_brd: null, rl_tra: null, rl_brd: null,
+  cl_led: { q: 'طرف العرضية (Blade) في الكاب لوك بيتركّب فين؟', o: [
+    ['في الكاس السفلي الملحوم على القائم', 'Bottom (fixed) cup', 1, 'صح. الطرف بيقعد في الكاس السفلي، وبعدين الكاس العلوي ينزل عليه ويتقفل.'],
+    ['فوق الكاس العلوي', 'Above the top cup', 0, 'غلط. لازم يكون جوه الكاس السفلي، وإلا الكاس العلوي مش هيقفل عليه والعرضية تفضل سايبة.'],
+    ['بكلابس على القائم', 'Coupler', 0, 'غلط. ده نظام المواسير والوصلات. في الكاب لوك العرضيات بتتقفل في الكاسات من غير كلابسات.']] },
+  cl_lock: { q: 'إزاي تقفل الكاس العلوي صح؟', o: [
+    ['تنزّله على أطراف العرضيات وتلفّه وتخبطه بالشاكوش لحد ما يقفل', 'Rotate and hammer tight', 1, 'صح. الكاس لازم ينزل ويتلف ويتخبط لحد ما يمسك كل الأطراف كويس.'],
+    ['تنزّله بإيدك وخلاص', 'By hand only', 0, 'غلط. لو ما اتخبطش ممكن يتفك مع الاهتزاز والعرضية تطلع من مكانها.'],
+    ['تربطه بسلك', 'Tie wire', 0, 'غلط. السلك مش بديل لقفل الكاس.']] },
+  cl_brc: { q: 'الدعامات المايلة في سقالة الكاب لوك...', o: [
+    ['لازم تتركّب، ومربوطة في القوائم قريب من نقط الكاسات', 'Required', 1, 'صح. الكاسات بتقفل العرضيات، لكن الدعامات المايلة هي اللي بتمنع السقالة تتزق جنب.'],
+    ['مش لازمة، الكاسات كفاية', 'Not needed', 0, 'غلط. الكاسات لوحدها مش بتمنع الهيكل إنه يميل على جنب. الدعامات لازمة.'],
+    ['تتربط في ألواح المنصة', 'On the boards', 0, 'غلط. الألواح مش جزء شايل للهيكل، والدعامة بتتربط في القوائم.']] },
+  rl_led: { q: 'العرضية العادية (على 90°) في الرنج لوك بتتعلّق في أنهي فتحة في الحلقة؟', o: [
+    ['الفتحة الصغيرة', 'Small hole', 1, 'صح. الفتحات الصغيرة بتظبط الزاوية القائمة أوتوماتيك.'],
+    ['الفتحة الكبيرة', 'Large hole', 0, 'غلط. الفتحات الكبيرة للزوايا المختلفة، والعرضية العادية مكانها الفتحة الصغيرة.'],
+    ['تتربط بكلابس فوق الحلقة', 'Coupler', 0, 'غلط. في الرنج لوك العرضية بتتقفل في الحلقة بخابور، مش بكلابس.']] },
+  rl_lock: { q: 'خابور العرضية بيتقفل إزاي؟', o: [
+    ['يتخبط من فوق بالشاكوش لحد ما يثبت تماماً', 'Hammer down until tight', 1, 'صح. الخابور لازم يتخبط لحد ما يثبت، وإلا الوصلة تفضل سايبة.'],
+    ['يتحط في الفتحة من غير خبط', 'Not hammered', 0, 'غلط. الخابور اللي ما اتخبطش ممكن يطلع مع الاهتزاز والعرضية تقع.'],
+    ['يتحط مسمار بداله', 'A nail', 0, 'غلط. ممنوع تستخدم أي حاجة بدل الخابور الأصلي.']] },
+  rl_brc: { q: 'الدعامة المايلة في الرنج لوك بتتركّب إزاي؟', o: [
+    ['بخابور في حلقة القائم زي العرضيات', 'Wedge into the rosette', 1, 'صح. راس الدعامة بتدخل في حلقة القائم وتتقفل بخابور يتخبط.'],
+    ['بتتسند على العرضيات من غير تثبيت', 'Just resting', 0, 'غلط. الدعامة لازم تكون مقفولة في الحلقات عشان تشتغل.'],
+    ['مش لازمة، الحلقات كفاية', 'Not needed', 0, 'غلط. الحلقات بتقفل الوصلات، لكن الدعامات هي اللي بتمنع السقالة تتزق جنب.']] }
+};
+var BAD = {
+  brick: 'ممنوع تسند السقالة على طوب أو بلوك: ممكن يتكسر تحت الحمل والسقالة تقع. استخدم قاعدة قابلة للضبط فوق لوح قاعدة.',
+  wire: 'السلك مش بديل لقفل الكاس. الكاس العلوي لازم ينزل ويتلف ويتخبط بالشاكوش.',
+  nail: 'ممنوع تستخدم مسمار أو أي حاجة بدل الخابور الأصلي. خابور النظام بس هو اللي معمول يتحمّل.'
+};
+
+/* ---------- بناء مستوى مواسير ووصلات ---------- */
+function makeTF(o) {
+  var X = [70, 170, 270], lifts = o.lifts, topY = lifts[lifts.length - 1];
+  var gAt = function (x) { return o.slope && x > 220 ? G + o.slope : G; };
+  var S = [], id = function (t, a, b) { return t + (a === undefined ? '' : a) + (b === undefined ? '' : '_' + b); };
+  var baseT = o.jack ? 'jack' : 'base';
+  X.forEach(function (x, i) {
+    var g = gAt(x);
+    S.push({ id: id('sole', i), type: 'sole', x: x, g: g, i: i, req: [], why: 'لازم تبدأ من الأرض: لوح القاعدة بيوزّع الحمل عشان القائم ما يغرزش.' });
+    S.push({ id: id(baseT, i), type: baseT, x: x, g: g, i: i, req: [id('sole', i)], why: 'القاعدة بتتحط على لوح القاعدة، مش على التربة على طول.' });
+    S.push({ id: id('std', i), type: 'std', x: x, g: g, i: i, top: topY - 58, req: [id(baseT, i)], why: 'القائم لازم يتركّب على القاعدة.' });
+  });
+  lifts.forEach(function (y, l) {
+    [0, 1].forEach(function (b) {
+      var r = [id('std', b), id('std', b + 1)]; if (o.jack) r.push('level');
+      S.push({ id: id('led', b, l), type: 'led', x1: X[b], x2: X[b + 1], y: y, req: r, why: o.jack ? 'ظبّط مستوى السقالة الأول، والعرضية الطولية بتتربط في قائمين.' : 'العرضية الطولية بتتربط في قائمين، ركّب القوائم الأول.' });
+    });
+  });
+  X.forEach(function (x, i) {
+    var r = []; if (i > 0) r.push(id('led', i - 1, lifts.length - 1)); if (i < 2) r.push(id('led', i, lifts.length - 1));
+    S.push({ id: id('tra', i), type: 'tra', x: x, y: topY, req: r, why: 'العرضية العرضية بتترّكب على العرضيات الطولية اللي جنبها.' });
+  });
+  [0, 1].forEach(function (b) {
+    S.push({ id: id('brc', b), type: 'brc', x1: X[b], y1: G - 22, x2: X[b + 1], y2: topY, req: lifts.map(function (y, l) { return id('led', b, l); }), why: 'الدعامة المايلة بتتربط في هيكل مقفول: قوائم وكل العرضيات الطولية بتاعة الفتحة دي.' });
+    S.push({ id: id('brd', b), type: 'brd', x1: X[b] - 8, x2: X[b + 1] + 8, y: topY, req: [id('tra', b), id('tra', b + 1)], why: 'ألواح المنصة محتاجة عرضيات عرضية تحتها تشيلها.' });
+    ['top', 'mid', 'toe'].forEach(function (t) {
+      S.push({ id: id(t, b), type: t, x1: X[b], x2: X[b + 1], y: topY, req: [id('brd', b)], why: 'الدرابزين ولوح الحافة بيتركّبوا على حافة منصة جاهزة.' });
+    });
+  });
+  S.push({ id: 'lad', type: 'lad', x1: 22, y1: G, x2: 42, y2: topY - 50, req: [id('brd', 0)], why: 'السلم لازم يوصل لمنصة جاهزة ومقفولة.' });
+  (o.ties || []).forEach(function (l) {
+    S.push({ id: id('tie', l), type: 'tie', x: X[2], y: lifts[l], req: [id('led', 1, l)], why: 'الربط بيتعمل في هيكل جاهز عند مستوى العرضيات الطولية.' });
+  });
+  var all = S.map(function (s) { return s.id; });
+  S.push({ id: 'tag', type: 'tag', x: X[0] + 26, y: G - 60, req: all.concat(o.jack ? ['level'] : []), why: 'الفحص والكارت آخر خطوة، بعد ما كل حاجة تتركب.' });
+  return { X: X, slots: S, lifts: lifts, topY: topY, gAt: gAt };
+}
+
+function makeSys(o) {
+  var X = [70, 170, 270], lifts = o.lifts, topY = lifts[lifts.length - 1], tl = lifts.length - 1, S = [];
+  var gAt = function (x) { return o.slope && x > 220 ? G + o.slope : G; };
+  X.forEach(function (x, i) {
+    var g = gAt(x);
+    S.push({ id: 'sole' + i, type: 'sole', x: x, g: g, i: i, req: [], why: 'لازم تبدأ من الأرض: لوح القاعدة بيوزّع الحمل عشان القاعدة ما تغرزش.' });
+    S.push({ id: 'jack' + i, type: 'jack', x: x, g: g, i: i, req: ['sole' + i], why: 'القاعدة القابلة للضبط بتتحط على لوح القاعدة.' });
+    S.push({ id: 'std' + i, type: 'std', x: x, g: g, i: i, top: topY - 58, req: ['jack' + i], why: 'القائم بيتركّب على القاعدة القابلة للضبط.' });
+  });
+  lifts.forEach(function (y, l) {
+    [0, 1].forEach(function (b) {
+      var r = ['std' + b, 'std' + (b + 1)]; if (o.slope) r.push('level');
+      S.push({ id: 'led' + b + '_' + l, type: 'led', x1: X[b], x2: X[b + 1], y: y, req: r, why: o.slope ? 'ظبّط مستوى السقالة الأول، والعرضية بتتركّب بين قائمين.' : 'العرضية بتتركّب بين قائمين، ركّب القوائم الأول.' });
+    });
+    X.forEach(function (x, i) {
+      var r = []; if (i > 0) r.push('led' + (i - 1) + '_' + l); if (i < 2) r.push('led' + i + '_' + l);
+      S.push({ id: 'lock' + i + '_' + l, type: 'lock', x: x, y: y, i: i, req: r, why: 'ركّب العرضيات اللي في النقطة دي الأول، وبعدين اقفلها.' });
+    });
+  });
+  X.forEach(function (x, i) {
+    var r = []; if (i > 0) r.push('led' + (i - 1) + '_' + tl); if (i < 2) r.push('led' + i + '_' + tl);
+    S.push({ id: 'tra' + i, type: 'tra', x: x, y: topY, req: r, why: 'العرضية العرضية بتترّكب على العرضيات الطولية اللي جنبها.' });
+  });
+  [0, 1].forEach(function (b) {
+    S.push({ id: 'brc' + b, type: 'brc', x1: X[b], y1: G - 22, x2: X[b + 1], y2: topY, req: lifts.map(function (y, l) { return 'led' + b + '_' + l; }), why: 'الدعامة المايلة بتتركّب في هيكل مقفول: قوائم وكل العرضيات بتاعة الفتحة دي.' });
+    S.push({ id: 'brd' + b, type: 'brd', x1: X[b] - 8, x2: X[b + 1] + 8, y: topY, req: ['tra' + b, 'tra' + (b + 1), 'lock' + b + '_' + tl, 'lock' + (b + 1) + '_' + tl], why: 'الألواح محتاجة عرضيات عرضية تحتها، والنقط اللي شايلاها لازم تكون مقفولة.' });
+    ['top', 'mid', 'toe'].forEach(function (t) { S.push({ id: t + b, type: t, x1: X[b], x2: X[b + 1], y: topY, req: ['brd' + b], why: 'الدرابزين ولوح الحافة بيتركّبوا على حافة منصة جاهزة.' }); });
+  });
+  S.push({ id: 'lad', type: 'lad', x1: 22, y1: G, x2: 42, y2: topY - 50, req: ['brd0'], why: 'السلم لازم يوصل لمنصة جاهزة ومقفولة.' });
+  (o.ties || []).forEach(function (l) { S.push({ id: 'tie' + l, type: 'tie', x: X[2], y: lifts[l], req: ['led1_' + l], why: 'الربط بيتعمل في هيكل جاهز عند مستوى العرضيات.' }); });
+  var all = S.map(function (s) { return s.id; });
+  S.push({ id: 'tag', type: 'tag', x: X[0] + 26, y: G - 60, req: all.concat(o.slope ? ['level'] : []), why: 'الفحص والكارت آخر خطوة، بعد ما كل حاجة تتركب وتتقفل.' });
+  return { X: X, slots: S, lifts: lifts, topY: topY };
+}
+
+var TYPES = [
+  { id: 'tf', n: 'مواسير ووصلات', e: 'Tube & Fitting', d: 'مواسير وكلابسات. أكتر نوع منتشر، وكل وصلة بتتركّب وتتربط بإيدك.' },
+  { id: 'cl', n: 'كاب لوك', e: 'Cuplock', d: 'قوائم فيها كاسات كل نص متر، والعرضيات بتتقفل فيها بخبطة شاكوش.' },
+  { id: 'rl', n: 'رنج لوك', e: 'Ringlock', d: 'قوائم فيها حلقات بـ8 فتحات كل نص متر، والعرضيات والدعامات بتتقفل فيها بخوابير.' }
+];
+var SYSP = function (k) {
+  return [['sole', 'لوح قاعدة', 'Sole board'], ['jack', 'قاعدة قابلة للضبط', 'Base jack'],
+    ['std', k === 'cl' ? 'قائم كاب لوك' : 'قائم رنج لوك', k === 'cl' ? 'Cuplock standard' : 'Ringlock standard', null, 'std_' + k],
+    ['led', 'عرضية طولية', k === 'cl' ? 'Ledger (blade ends)' : 'Ledger (wedge head)', null, 'led_' + k],
+    ['lock', k === 'cl' ? 'اقفل الكاس بالشاكوش' : 'اخبط الخابور بالشاكوش', k === 'cl' ? 'Lock top cup' : 'Hammer wedge', null, 'hammer'],
+    ['tra', 'عرضية عرضية', 'Transom'], ['brc', 'دعامة مايلة', 'Diagonal brace'], ['brd', 'لوح منصة', 'Deck / board'],
+    ['top', 'درابزين علوي', 'Guardrail'], ['mid', 'درابزين أوسط', 'Mid-rail'], ['toe', 'لوح حافة', 'Toe board'], ['lad', 'سلم', 'Ladder'], ['tag', 'كارت الفحص', 'Scafftag']];
+};
+var LEVELS = [
+  { id: 'tf1', type: 'tf', hints: true, vb: '0 90 400 350', kind: 'build', title: 'ابني أول سقالة', sub: 'سقالة مواسير ووصلات · دورين (4 م)',
+    intro: ['ركّب السقالة من الأرض لفوق بالترتيب الصح.', 'اسحب القطعة من تحت وحطها في مكانها، أو دوس عليها وبعدين دوس على مكانها.', 'كل غلطة بتاخد قلب. 3 غلطات والسقالة تقع.', 'السقالة دي ارتفاعها 4 م وقاعدتها 1.25 م (أقل من 4 أضعاف)، فمش محتاجة ربط في المبنى.'],
+    build: function () { return makeTF({ lifts: [300, 200] }); },
+    pieces: [['sole', 'لوح قاعدة', 'Sole board'], ['base', 'قاعدة معدنية', 'Base plate'], ['std', 'قائم رأسي', 'Standard'], ['led', 'عرضية طولية', 'Ledger'], ['tra', 'عرضية عرضية', 'Transom'], ['brc', 'دعامة مايلة', 'Brace'], ['brd', 'لوح منصة', 'Board'], ['top', 'درابزين علوي', 'Guardrail'], ['mid', 'درابزين أوسط', 'Mid-rail'], ['toe', 'لوح حافة', 'Toe board'], ['lad', 'سلم', 'Ladder'], ['tag', 'كارت الفحص', 'Scafftag']] },
+  { id: 'tf2', type: 'tf', slope: 16, jack: true, kind: 'build', title: 'أرض مايلة وارتفاع 6 م', sub: 'مواسير ووصلات · 3 أدوار + ربط في المبنى',
+    intro: ['من الليفل ده الأماكن مش هتنوّر: لازم تعرف كل قطعة بتتركّب فين لوحدك.', 'الأرض ناحية اليمين أوطى، فلازم تختار القاعدة المناسبة وتظبط الميزان.', 'السقالة أعلى، فهتحتاج تفكر في الربط في المبنى.', 'خلي بالك: فيه في الدرج حاجة ممنوعة تتحط تحت السقالة.'],
+    build: function () { return makeTF({ lifts: [300, 200, 100], jack: true, slope: 16, ties: [1, 2] }); },
+    pieces: [['sole', 'لوح قاعدة', 'Sole board'], ['brick', 'طوب', 'Bricks', 'bad'], ['jack', 'قاعدة قابلة للضبط', 'Base jack'], ['std', 'قائم رأسي', 'Standard'], ['led', 'عرضية طولية', 'Ledger'], ['tra', 'عرضية عرضية', 'Transom'], ['brc', 'دعامة مايلة', 'Brace'], ['brd', 'لوح منصة', 'Board'], ['top', 'درابزين علوي', 'Guardrail'], ['mid', 'درابزين أوسط', 'Mid-rail'], ['toe', 'لوح حافة', 'Toe board'], ['lad', 'سلم', 'Ladder'], ['tie', 'ربط بالمبنى', 'Tie'], ['tag', 'كارت الفحص', 'Scafftag']],
+    final: { q: 'هتطلع طوب للعمال على المنصة. هتحطه إزاي؟', o: [
+      ['متوزّع على المنصة وبعيد عن الحافة، وفي حدود حمولة السقالة', '', 1, 'صح. الحمل المتجمّع في مكان واحد أو على الحافة ممكن يكسر لوح أو يخلّي السقالة تميل.'],
+      ['كله في كومة واحدة جنب السلم عشان يبقى قريب', '', 0, 'غلط. الحمل المتجمّع في نقطة واحدة ممكن يكسر الألواح، وكمان بيسد طريق الطلوع والنزول.'],
+      ['على طرف المنصة برّه الدرابزين', '', 0, 'غلط. ممكن يقع على اللي تحت، وبيزق السقالة لبرّه.']] } },
+  { id: 'tf3', type: 'tf', dset: 'tf', kind: 'inspect', title: 'إنت المفتش', sub: 'لاقي العيوب قبل ما حد يطلع',
+    intro: ['السقالة دي متركّبة ومستنية الكارت.', 'دوس على كل عيب تشوفه في السقالة. عندك 90 ثانية.', 'الدوسة الغلط بتخصم 5 ثواني.', 'في الآخر قرّر: الكارت أخضر، ولا أصفر، ولا أحمر؟'] },
+  { id: 'cl1', type: 'cl', sys: 'cl', jack: true, hints: true, vb: '0 90 400 350', kind: 'build', title: 'اعرف القطع وابني', sub: 'كاب لوك · دورين (4 م) · الأماكن بتنوّر',
+    intro: ['السقالة دي كاب لوك: القوائم فيها كاسات كل نص متر.', 'ركّب العرضيات في الكاسات، وبعدين اقفل كل نقطة بالشاكوش.', 'اسحب القطعة وحطها مكانها، أو دوس عليها وبعدين على مكانها. الأماكن بتنوّر في الليفل ده بس.', 'كل غلطة بقلب، و3 غلطات والسقالة تقع.'],
+    build: function () { return makeSys({ lifts: [300, 200] }); }, pieces: SYSP('cl') },
+  { id: 'cl2', type: 'cl', sys: 'cl', jack: true, slope: 16, kind: 'build', title: 'اقفل الكاسات صح', sub: 'كاب لوك · 3 أدوار (6 م) + أرض مايلة',
+    intro: ['من الليفل ده الأماكن مش هتنوّر: لازم تعرف كل قطعة بتتركّب فين.', 'الأرض ناحية اليمين أوطى: ظبّط القاعدة القابلة للضبط بالميزان.', 'السقالة 6 م، فكّر في الربط في المبنى.', 'فيه في الدرج حاجة ممنوع تستخدمها.'],
+    build: function () { return makeSys({ lifts: [300, 200, 100], slope: 16, ties: [1, 2] }); },
+    pieces: SYSP('cl').concat([['wire', 'سلك رباط', 'Tie wire', 'bad'], ['tie', 'ربط بالمبنى', 'Tie']]),
+    final: { q: 'قبل ما الناس تطلع، لقيت كاس واحد مش مقفول في الدور التاني. تعمل إيه؟', o: [
+      ['توقف الشغل، تقفله وتخبطه، وتراجع باقي الكاسات', '', 1, 'صح. كاس واحد سايب ممكن يخلّي العرضية تطلع وقت الحمل. أي نقطة سايبة تتصلّح قبل الاستخدام.'],
+      ['تسيبه، كاس واحد مش هيفرق', '', 0, 'غلط. نقطة واحدة سايبة ممكن تكون بداية انهيار لما الحمل ييجي عليها.'],
+      ['تحط عليه علامة وتكمّل الشغل', '', 0, 'غلط. العلامة مش بتصلّح حاجة. الكاس لازم يتقفل قبل ما حد يطلع.']] } },
+  { id: 'cl3', type: 'cl', sys: 'cl', dset: 'cl', kind: 'inspect', title: 'إنت المفتش', sub: 'لاقي عيوب سقالة الكاب لوك',
+    intro: ['سقالة كاب لوك متركّبة ومستنية الكارت.', 'دوس على كل عيب تشوفه. عندك 90 ثانية، والدوسة الغلط بتخصم 5 ثواني.', 'ركّز على الكاسات والعرضيات والقواعد.', 'في الآخر قرّر لون الكارت.'] },
+  { id: 'rl1', type: 'rl', sys: 'rl', jack: true, hints: true, vb: '0 90 400 350', kind: 'build', title: 'اعرف القطع وابني', sub: 'رنج لوك · دورين (4 م) · الأماكن بتنوّر',
+    intro: ['السقالة دي رنج لوك: القوائم فيها حلقات بـ8 فتحات كل نص متر.', 'علّق العرضيات في الحلقات، وبعدين اخبط كل خابور بالشاكوش.', 'اسحب القطعة وحطها مكانها، أو دوس عليها وبعدين على مكانها. الأماكن بتنوّر في الليفل ده بس.', 'كل غلطة بقلب، و3 غلطات والسقالة تقع.'],
+    build: function () { return makeSys({ lifts: [300, 200] }); }, pieces: SYSP('rl') },
+  { id: 'rl2', type: 'rl', sys: 'rl', jack: true, slope: 16, kind: 'build', title: 'اخبط الخوابير صح', sub: 'رنج لوك · 3 أدوار (6 م) + أرض مايلة',
+    intro: ['من الليفل ده الأماكن مش هتنوّر: لازم تعرف كل قطعة بتتركّب فين.', 'الأرض ناحية اليمين أوطى: ظبّط القاعدة القابلة للضبط بالميزان.', 'السقالة 6 م، فكّر في الربط في المبنى.', 'فيه في الدرج حاجة ممنوع تستخدمها.'],
+    build: function () { return makeSys({ lifts: [300, 200, 100], slope: 16, ties: [1, 2] }); },
+    pieces: SYSP('rl').concat([['nail', 'مسمار', 'Nail', 'bad'], ['tie', 'ربط بالمبنى', 'Tie']]),
+    final: { q: 'عايز تفتح جزء من الدرابزين عشان تدخّل مواد على المنصة. تعمل إيه؟', o: [
+      ['تاخد إذن، وتستخدم حماية بديلة (حزام أمان مربوط)، وترجّع الدرابزين أول ما تخلص', '', 1, 'صح. أي تعديل في السقالة بيبقى بإذن ومع حماية بديلة، والدرابزين يرجع فوراً.'],
+      ['تشيله وتسيبه لحد آخر اليوم', '', 0, 'غلط. حافة مفتوحة من غير حماية ممكن حد يقع منها.'],
+      ['تفكّ عرضية من الهيكل بدل الدرابزين', '', 0, 'غلط. ممنوع تفكّ أي جزء شايل من الهيكل.']] } },
+  { id: 'rl3', type: 'rl', sys: 'rl', dset: 'rl', kind: 'inspect', title: 'إنت المفتش', sub: 'لاقي عيوب سقالة الرنج لوك',
+    intro: ['سقالة رنج لوك متركّبة ومستنية الكارت.', 'دوس على كل عيب تشوفه. عندك 90 ثانية، والدوسة الغلط بتخصم 5 ثواني.', 'ركّز على الخوابير والدعامات والمنصة.', 'في الآخر قرّر لون الكارت.'] }
+];
+
+/* ---------- خلط عشوائي ---------- */
+function shuffle(a) {
+  var b = a.slice(), same = true, tries = 0;
+  while (same && tries++ < 10) {
+    for (var i = b.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = b[i]; b[i] = b[j]; b[j] = t; }
+    same = b.length > 1 && b.every(function (x, k) { return x === a[k]; });
+  }
+  return b;
+}
+
+/* ---------- الحالة ---------- */
+var L = null, placed = {}, hearts = 3, mistakes = [], asked = {}, sel = null, startT = 0, timer = null, tleft = 0, found = {}, done = false;
+var sv = $('#sv');
+
+function hud() {
+  $('#hl').textContent = L.kind === 'build' ? '❤️'.repeat(hearts) + '🤍'.repeat(3 - hearts) : '';
+  var tot = L.kind === 'build' ? L.slots.length : L.defects.length, n = L.kind === 'build' ? Object.keys(placed).filter(function (k) { return k !== 'level'; }).length : Object.keys(found).length;
+  $('#pb').style.width = (n / tot * 100) + '%';
+  $('#hs').textContent = L.kind === 'build' ? ('القطع: ' + n + ' من ' + tot) : ('العيوب: ' + n + ' من ' + tot);
+}
+function say(t, c) { var m = $('#msg'); m.className = 'msg ' + (c || 'info'); m.textContent = t; }
+
+/* ---------- الرسم ---------- */
+function scene() {
+  var o = '<defs><pattern id="soil" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#B9A57A"/><circle cx="3" cy="4" r="1" fill="#A08C60"/><circle cx="9" cy="9" r="1" fill="#A08C60"/></pattern></defs>';
+  if (L.slope) o += '<path d="M0 ' + G + ' H210 L230 ' + (G + L.slope) + ' H400 V440 H0Z" fill="url(#soil)"/>';
+  else o += rect(0, G, 400, 40, 'url(#soil)');
+  o += rect(WALL, 20, 70, (L.slope ? G + L.slope : G) - 20, '#C9C1B1') + '<g fill="#8D99A3">';
+  for (var y = 40; y < G - 40; y += 70) o += rect(WALL + 18, y, 34, 30, '#8D99A3');
+  o += '</g><text x="' + (WALL + 35) + '" y="14" text-anchor="middle" font-size="11" fill="#5E5E5E">المبنى</text>';
+  return o;
+}
+function draw() {
+  var o = scene() + '<g id="scaf">';
+  var order = ['sole', 'base', 'jack', 'std', 'led', 'lock', 'tra', 'brc', 'brd', 'toe', 'mid', 'top', 'tie', 'lad', 'tag'];
+  order.forEach(function (t) { L.slots.forEach(function (s) { if (s.type === t && placed[s.id]) o += '<g data-s="' + s.id + '"' + (placed[s.id] === 'new' ? ' class="placed"' : '') + '>' + DRAW[t](s, L) + '</g>'; }); });
+  if (L.sys) L.slots.forEach(function (s) { if (s.type === 'lock' && !placed[s.id] && s.req.every(function (r) { return placed[r]; })) o += unlockedMark(s); });
+  o += '</g>';
+  if (L.slope && placed.std2 && !placed.level) {
+    var e = L.jackExt[2] || 0, off = L.slope - e;
+    o += '<g><rect x="150" y="' + (L.topY - 40) + '" width="140" height="22" rx="11" fill="#fff" stroke="#5E6B74"/><rect x="' + (217 - Math.max(-60, Math.min(60, off * 3.5))) + '" y="' + (L.topY - 36) + '" width="16" height="14" rx="7" fill="' + (Math.abs(off) <= 1 ? '#2DBE60' : '#E3B341') + '"/><line x1="220" y1="' + (L.topY - 40) + '" x2="220" y2="' + (L.topY - 18) + '" stroke="#5E6B74"/><line x1="230" y1="' + (L.topY - 40) + '" x2="230" y2="' + (L.topY - 18) + '" stroke="#5E6B74"/></g>';
+  }
+  var hs = sel && L.hints ? L.slots.filter(function (s) { return s.type === sel && !placed[s.id]; }) : [];
+  hs.forEach(function (s) { o += HINT(s); });
+  if (done && L.kind === 'build' && !L.failed) o += worker(L.X[1] - 35, L.topY - 14);
+  sv.innerHTML = o;
+  Object.keys(placed).forEach(function (k) { if (placed[k] === 'new') placed[k] = 1; });
+}
+function worker(x, y) {
+  return '<g><circle cx="' + x + '" cy="' + (y - 38) + '" r="8" fill="#E0B48A"/><path d="M' + (x - 10) + ' ' + (y - 40) + 'a10 8 0 0 1 20 0z" fill="#F2B21B"/><rect x="' + (x - 9) + '" y="' + (y - 30) + '" width="18" height="20" rx="4" fill="#84CC16"/><rect x="' + (x - 8) + '" y="' + (y - 10) + '" width="6" height="10" fill="#334"/><rect x="' + (x + 2) + '" y="' + (y - 10) + '" width="6" height="10" fill="#334"/></g>';
+}
+
+/* ---------- الدرج ---------- */
+function counts() { var c = {}; L.slots.forEach(function (s) { if (!placed[s.id]) c[s.type] = (c[s.type] || 0) + 1; }); return c; }
+function tray() {
+  var c = counts(), o = '';
+  L.pieces.forEach(function (p) {
+    var n = p[3] === 'bad' ? (L.usedBad && L.usedBad[p[0]] ? 0 : 1) : (c[p[0]] || 0);
+    o += '<div class="pc' + (n ? '' : ' done') + (sel === p[0] ? ' sel' : '') + '" data-t="' + p[0] + '" role="button" tabindex="0" aria-label="' + p[1] + '"><svg viewBox="0 0 52 40">' + ICON[p[4] || p[0]] + '</svg><span class="nm">' + p[1] + '</span><span class="en">' + p[2] + '</span>' + (n ? '<span class="ct">' + (p[3] === 'bad' ? '!' : '×' + n) + '</span>' : '') + '</div>';
+  });
+  $('#tray').innerHTML = o;
+}
+
+/* ---------- السحب والتركيب ---------- */
+var drag = null;
+function svgPt(cx, cy) { var p = sv.createSVGPoint(); p.x = cx; p.y = cy; return p.matrixTransform(sv.getScreenCTM().inverse()); }
+$('#tray').addEventListener('pointerdown', function (e) {
+  var pc = e.target.closest('.pc'); if (!pc || pc.classList.contains('done') || done || L.kind !== 'build') return;
+  drag = { t: pc.dataset.t, x0: e.clientX, y0: e.clientY, moved: false, el: null, pc: pc };
+});
+document.addEventListener('pointermove', function (e) {
+  if (!drag) return;
+  if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 10) {
+    drag.moved = true; sel = drag.t; draw(); $('#tray').querySelectorAll('.pc').forEach(function (x) { x.classList.toggle('sel', x.dataset.t === sel); });
+    drag.el = document.createElement('div'); drag.el.className = 'ghost'; var pp = L.pieces.filter(function (x) { return x[0] === drag.t; })[0]; drag.el.innerHTML = '<svg viewBox="0 0 52 40" width="78" height="60">' + ICON[(pp && pp[4]) || drag.t] + '</svg>'; document.body.appendChild(drag.el);
+  }
+  if (drag.el) { drag.el.style.left = e.clientX + 'px'; drag.el.style.top = e.clientY + 'px'; }
+});
+var justDropped = false;
+function endDrag(e) {
+  if (!drag) return;
+  var d = drag; drag = null;
+  if (d.moved) { justDropped = true; setTimeout(function () { justDropped = false; }, 0); }
+  if (d.el) d.el.remove();
+  if (!d.moved) { sel = sel === d.t ? null : d.t; draw(); tray(); if (sel) say('دوس على المكان اللي ' + pname(sel) + ' بتتركّب فيه' + (L.hints ? ' (الأماكن المضيئة).' : '.'), 'info'); return; }
+  var r = sv.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) { sel = null; draw(); tray(); return; }
+  var p = svgPt(e.clientX, e.clientY); tryPlace(d.t, p.x, p.y);
+}
+document.addEventListener('pointerup', endDrag, true);
+document.addEventListener('pointercancel', function () { if (drag && drag.el) drag.el.remove(); if (drag && drag.moved) { sel = null; draw(); tray(); } drag = null; });
+sv.addEventListener('pointerup', function (e) {
+  if (done || drag || justDropped) return;
+  var p = svgPt(e.clientX, e.clientY);
+  if (L.kind === 'inspect') { inspectTap(p.x, p.y); return; }
+  if (sel && !drag) tryPlace(sel, p.x, p.y);
+});
+function pname(t) { var p = L.pieces.filter(function (x) { return x[0] === t; })[0]; return p ? p[1] : t; }
+
+function tryPlace(t, px, py) {
+  var bad = L.pieces.filter(function (x) { return x[0] === t && x[3] === 'bad'; })[0];
+  if (bad) { L.usedBad = L.usedBad || {}; L.usedBad[t] = 1; sel = null; mistake(BAD[t]); tray(); draw(); return; }
+  var cand = L.slots.filter(function (s) { return s.type === t && !placed[s.id]; });
+  if (!cand.length) return;
+  var best = null, bd = 1e9;
+  cand.forEach(function (s) { var dd = distToSlot(s, px, py); if (dd < bd) { bd = dd; best = s; } });
+  if (bd > 46) { say(L.hints ? 'حط ' + pname(t) + ' في مكانها المضيء.' : 'ده مش مكان ' + pname(t) + '. فكّر هي بتتركّب فين في السقالة.', 'info'); return; }
+  var miss = best.req.filter(function (r) { return !placed[r]; });
+  if (miss.length) { mistake('مش دلوقتي: ' + pname(t) + '. ' + best.why); return; }
+  var dk = L.sys && (L.sys + '_' + t) in DEC ? L.sys + '_' + t : t, dd = DEC[dk];
+  if (t === 'jack' && !L.slope) dd = null;
+  if (dd && !asked[t] && L.kind === 'build') { decide(dd, function () { asked[t] = 1; place(best); }); return; }
+  place(best);
+}
+function place(s) {
+  placed[s.id] = 'new';
+  var left = L.slots.filter(function (x) { return x.type === s.type && !placed[x.id]; }).length;
+  if (!left) sel = null;
+  say('✓ ' + pname(s.type) + (left ? ' · فاضل ' + left : ' · خلصت'), 'ok');
+  if (L.slope && s.type === 'std' && s.i === 2) { L.jackExt = L.jackExt || {}; showLevel(); }
+  draw(); tray(); hud();
+  if (Object.keys(placed).filter(function (k) { return k !== 'level'; }).length >= L.slots.length) finishBuild();
+}
+function mistake(t) {
+  hearts--; mistakes.push(t); say('✕ ' + t, 'bad');
+  var st = $('#stage'); st.classList.remove('shake'); void st.offsetWidth; st.classList.add('shake');
+  if (navigator.vibrate) navigator.vibrate(120);
+  hud();
+  if (hearts <= 0) collapse();
+}
+
+/* ---------- ظبط الميزان (ليفل 2) ---------- */
+function showLevel() {
+  var ex = $('#extra');
+  ex.innerHTML = '<div class="lvlpanel"><b style="font-size:13px">ظبّط ارتفاع القاعدة اليمين لحد ما الميزان يبقى في النص</b><input type="range" id="jk" min="0" max="32" step="1" value="0" aria-label="ارتفاع القاعدة القابلة للضبط"><div class="tip">الأرض اليمين أوطى · لما الفقاعة تخضر دوس «تمام»</div><button class="btn" id="jkok" style="margin-top:6px;padding:10px">تمام، السقالة مستوية</button></div>';
+  $('#jk').oninput = function () { L.jackExt[2] = +this.value; draw(); };
+  $('#jkok').onclick = function () {
+    var off = L.slope - (L.jackExt[2] || 0);
+    if (Math.abs(off) <= 1) { placed.level = 1; ex.innerHTML = ''; say('✓ السقالة بقت مستوية. القوائم لازم تكون رأسية والعرضيات أفقية بالميزان.', 'ok'); draw(); }
+    else mistake('السقالة لسه مش مستوية. لو كمّلت كده الحمل هيزق السقالة ناحية الميل. حرّك المؤشر لحد ما الفقاعة تخضر.');
+  };
+  say('القائم اليمين على أرض أوطى. ظبّط القاعدة القابلة للضبط قبل ما تركّب العرضيات.', 'info');
+}
+
+/* ---------- القرارات ---------- */
+function decide(d, ok) {
+  var h = '<h2>' + d.q + '</h2>';
+  shuffle(d.o.map(function (x, i) { return i; })).forEach(function (i) { var x = d.o[i]; h += '<button class="opt" data-i="' + i + '">' + x[0] + (x[1] ? '<small>' + x[1] + '</small>' : '') + '</button>'; });
+  h += '<div id="dw"></div>';
+  open(h);
+  $('#mc').querySelectorAll('.opt').forEach(function (b) {
+    b.onclick = function () {
+      var x = d.o[+b.dataset.i];
+      if (x[2]) { $('#mc').querySelectorAll('.opt').forEach(function (z) { z.disabled = true; }); b.style.borderColor = '#0E6B3A'; b.style.background = '#E9F3EC'; $('#dw').innerHTML = '<div class="why ok">' + x[3] + '</div><button class="btn" id="dgo">كمّل</button>'; $('#dgo').onclick = function () { close(); ok(); }; }
+      else { b.classList.add('no'); b.disabled = true; $('#dw').innerHTML = '<div class="why bad">' + x[3] + '</div>'; mistake(x[3].replace(/^غلط\.\s*/, '')); if (hearts <= 0) close(); }
+    };
+  });
+}
+
+/* ---------- نهاية البناء ---------- */
+function finishBuild() {
+  done = true; sel = null; draw(); tray();
+  var end = function () {
+    var secs = Math.round((Date.now() - startT) / 1000), stars = hearts;
+    prog[L.id] = Math.max(prog[L.id] || 0, stars); saveProg();
+    endCard(stars, 'السقالة آمنة ومفحوصة!', 'الوقت ' + fmtT(secs) + ' · ' + (3 - hearts) + ' غلطة');
+  };
+  say('🎉 السقالة خلصت والعامل طلع عليها بأمان.', 'ok');
+  if (L.final) setTimeout(function () { decide(L.final, end); }, 700); else setTimeout(end, 900);
+}
+function collapse() {
+  done = true; L.failed = true; sel = null; tray(); $('#extra').innerHTML = '';
+  var g = document.getElementById('scaf');
+  if (g) { g.style.transformOrigin = '300px ' + G + 'px'; g.style.transformBox = 'view-box'; g.classList.add('fall'); requestAnimationFrame(function () { g.style.transform = 'rotate(-24deg) translateY(30px)'; g.style.opacity = '.35'; }); }
+  say('💥 السقالة وقعت!', 'bad');
+  setTimeout(function () { endCard(0, 'السقالة وقعت!', 'في الحقيقة الغلط في التركيب ممكن يوقّع السقالة باللي عليها.'); }, 1500);
+}
+function fmtT(s) { return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
+function endCard(stars, title, sub, extra) {
+  var h = '<div class="stars">' + '★'.repeat(stars) + '<i>' + '★'.repeat(3 - stars) + '</i></div><h2 style="text-align:center">' + title + '</h2><p style="text-align:center;color:#5A645D">' + sub + '</p>' + (extra || '');
+  if (mistakes.length) h += '<p style="font-weight:800;margin-top:10px">اتعلّم من الغلطات:</p>' + mistakes.map(function (m) { return '<div class="les">' + m + '</div>'; }).join('');
+  var idx = LEVELS.indexOf(LEVELS.filter(function (x) { return x.id === L.id; })[0]), nx = LEVELS[idx + 1] && LEVELS[idx + 1].type === LEVELS[idx].type ? LEVELS[idx + 1] : null;
+  if (stars && nx) h += '<button class="btn gd" id="e_next">الليفل اللي بعده</button>';
+  h += '<button class="btn' + (stars ? ' ln' : '') + '" id="e_re">أعيد الليفل</button><button class="btn ln" id="e_home">كل الليفلات</button>';
+  open(h);
+  if ($('#e_next')) $('#e_next').onclick = function () { close(); start(nx); };
+  $('#e_re').onclick = function () { close(); start(LEVELS[idx]); };
+  $('#e_home').onclick = function () { close(); home(); };
+}
+
+/* ---------- ليفل التفتيش ---------- */
+var DEFSETS = {};
+var DEFECTS = DEFSETS.tf = [
+  { id: 'sole', x: 70, y: 392, r: 26, t: 'القاعدة على التربة من غير لوح قاعدة', w: 'القائم ممكن يغرز في الأرض والسقالة تميل. لازم لوح قاعدة تحت كل قاعدة.' },
+  { id: 'coup', x: 166, y: 300, r: 24, t: 'وصلة ناقصة: العرضية الطولية مش مربوطة في القائم', w: 'العرضية سايبة ومش شايلة. كل وصلة لازم تكون موجودة ومربوطة كويس.' },
+  { id: 'brc', x: 222, y: 290, r: 44, t: 'دعامة مايلة ناقصة في الفتحة اليمين', w: 'من غير دعامات السقالة ممكن تتزق جنب وتقع (Sway).' },
+  { id: 'trap', x: 300, y: 190, r: 24, t: 'لوح مصيدة: طرف اللوح طالع زيادة', w: 'لو حد داس على الطرف اللوح يقلب. الطرف يطلع حوالي 5 لـ15 سم بس.' },
+  { id: 'mid', x: 222, y: 170, r: 28, t: 'درابزين أوسط ناقص في الفتحة اليمين', w: 'الفراغ تحت الدرابزين العلوي كبير، وممكن حد يقع منه.' },
+  { id: 'toe', x: 118, y: 186, r: 24, t: 'لوح حافة ناقص في الفتحة الشمال', w: 'العِدد والمواد ممكن تقع على اللي تحت.' },
+  { id: 'lad', x: 38, y: 206, r: 26, t: 'السلم مش طالع فوق المنصة', w: 'لازم يطلع حوالي متر فوق المنصة عشان العامل يمسك فيه.' }
+];
+DEFSETS.cl = [
+  { id: 'sole', x: 70, y: 392, r: 26, t: 'القاعدة على التربة من غير لوح قاعدة', w: 'القاعدة ممكن تغرز في الأرض والسقالة تميل. لازم لوح قاعدة تحت كل قاعدة.' },
+  { id: 'jack', x: 270, y: 410, r: 28, t: 'القاعدة القابلة للضبط مطلّعة زيادة', w: 'الجاك ليه أقصى طول مسموح من الشركة المصنّعة. لو زاد بيضعف ويتني تحت الحمل.' },
+  { id: 'cup', x: 170, y: 180, r: 24, t: 'كاس علوي مش مقفول', w: 'الكاس العلوي لازم ينزل ويتلف ويتخبط بالشاكوش، وإلا العرضيات تفضل سايبة.' },
+  { id: 'blade', x: 86, y: 292, r: 22, t: 'طرف عرضية مش داخل في الكاس السفلي', w: 'طرف العرضية لازم يقعد جوه الكاس السفلي قبل ما الكاس العلوي يتقفل عليه.' },
+  { id: 'brc', x: 222, y: 290, r: 40, t: 'دعامة مايلة ناقصة في الفتحة اليمين', w: 'من غير دعامات السقالة ممكن تتزق جنب وتقع، حتى لو الكاسات مقفولة.' },
+  { id: 'mid', x: 120, y: 170, r: 26, t: 'درابزين أوسط ناقص في الفتحة الشمال', w: 'الفراغ تحت الدرابزين العلوي كبير، وممكن حد يقع منه.' },
+  { id: 'lad', x: 38, y: 206, r: 26, t: 'السلم مش طالع فوق المنصة', w: 'لازم يطلع حوالي متر فوق المنصة عشان العامل يمسك فيه.' }
+];
+DEFSETS.rl = [
+  { id: 'wedge', x: 170, y: 284, r: 22, t: 'خابور مش مخبوط', w: 'الخابور لازم يتخبط لحد ما يثبت، وإلا العرضية ممكن تطلع من الحلقة.' },
+  { id: 'brc', x: 112, y: 300, r: 34, t: 'دعامة مايلة ناقصة في الفتحة الشمال', w: 'الحلقات بتقفل الوصلات، لكن الدعامات هي اللي بتمنع السقالة تتزق جنب.' },
+  { id: 'deck', x: 120, y: 193, r: 28, t: 'فتحة في أرضية المنصة', w: 'المنصة لازم تكون مقفولة بالكامل، والفتحة ممكن حد يقع منها أو يتكعبل فيها.' },
+  { id: 'toe', x: 222, y: 186, r: 22, t: 'لوح حافة ناقص في الفتحة اليمين', w: 'العِدد والمواد ممكن تقع على اللي تحت.' },
+  { id: 'jack', x: 270, y: 410, r: 28, t: 'القاعدة القابلة للضبط مطلّعة زيادة', w: 'الجاك ليه أقصى طول مسموح من الشركة المصنّعة. لو زاد بيضعف ويتني تحت الحمل.' },
+  { id: 'sole', x: 170, y: 392, r: 24, t: 'القاعدة على التربة من غير لوح قاعدة', w: 'لازم لوح قاعدة تحت كل قاعدة عشان ما تغرزش.' },
+  { id: 'lad', x: 38, y: 206, r: 26, t: 'السلم مش طالع فوق المنصة', w: 'لازم يطلع حوالي متر فوق المنصة عشان العامل يمسك فيه.' }
+];
+function sysScene(k) {
+  var D = {}; DEFSETS[k].forEach(function (d) { D[d.id] = 1; });
+  var X = [70, 170, 270], ly = [300, 200], ty = 200, o = scene();
+  o += '<path d="M236 ' + G + ' L246 ' + (G + 32) + ' H294 L304 ' + G + 'Z" fill="#7A6A48"/><g>';
+  X.forEach(function (x, i) {
+    var g = G, ext = 0;
+    if (i === 2) { g = G + 30; ext = 30; }
+    if (!(D.sole && (k === 'cl' ? i === 0 : i === 1))) o += DRAW.sole({ x: x, g: g });
+    o += rect(x - 11, g - 12, 22, 6, '#555') + rect(x - 2, g - 22 - ext, 4, 10 + ext, '#888') + rect(x - 7, g - 20 - (i === 2 ? 4 : ext), 14, 5, '#E3B341');
+    o += stdShape(x, ty - 58, G - 22);
+  });
+  ly.forEach(function (y, l) { [0, 1].forEach(function (b) {
+    if (k === 'cl' && D.blade && b === 0 && l === 0) o += '<line x1="' + (X[0] + 6) + '" y1="' + (y - 9) + '" x2="' + X[1] + '" y2="' + y + '" stroke="#9AA8B2" stroke-width="6"/>' + rect(X[0] + 4, y - 13, 7, 8, '#3C4A52');
+    else o += DRAW.led({ x1: X[b], x2: X[b + 1], y: y });
+  }); X.forEach(function (x) {
+    if (k === 'cl' && D.cup && x === 170 && y === 200) o += unlockedMark({ x: x, y: y });
+    else if (k === 'rl' && D.wedge && x === 170 && y === 300) o += unlockedMark({ x: x, y: y });
+    else o += DRAW.lock({ x: x, y: y });
+  }); });
+  X.forEach(function (x) { o += DRAW.tra({ x: x, y: ty }); });
+  if (!(k === 'rl' && D.brc)) o += DRAW.brc({ x1: X[0], y1: G - 22, x2: X[1], y2: ty });
+  if (!(k === 'cl' && D.brc)) o += DRAW.brc({ x1: X[1], y1: G - 22, x2: X[2], y2: ty });
+  if (!(k === 'rl' && D.deck)) o += DRAW.brd({ x1: X[0] - 8, x2: X[1] + 8, y: ty });
+  o += DRAW.brd({ x1: X[1] - 8, x2: X[2] + 8, y: ty });
+  o += DRAW.top({ x1: X[0], x2: X[1], y: ty }) + DRAW.top({ x1: X[1], x2: X[2], y: ty });
+  if (!(k === 'cl' && D.mid)) o += DRAW.mid({ x1: X[0], x2: X[1], y: ty });
+  o += DRAW.mid({ x1: X[1], x2: X[2], y: ty }) + DRAW.toe({ x1: X[0], x2: X[1], y: ty });
+  if (!(k === 'rl' && D.toe)) o += DRAW.toe({ x1: X[1], x2: X[2], y: ty });
+  o += DRAW.lad({ x1: 22, y1: G, x2: 38, y2: ty - 4 });
+  return o + '</g><g id="marks"></g>';
+}
+function inspectScene() {
+  var X = [70, 170, 270], ly = [300, 200], ty = 200, o = scene() + '<g>';
+  X.forEach(function (x, i) { if (i) o += DRAW.sole({ x: x, g: G }); o += DRAW.base({ x: x, g: G }); o += rect(x - 3, ty - 58, 6, G - 14 - ty + 58, '#8796A0'); });
+  ly.forEach(function (y, l) { [0, 1].forEach(function (b) { if (b === 0 && l === 0) o += rect(X[0], y - 3, 88, 6, '#9AA8B2') + rect(X[0] - 5, y - 5, 8, 10, '#E3B341'); else o += DRAW.led({ x1: X[b], x2: X[b + 1], y: y }); }); });
+  X.forEach(function (x) { o += DRAW.tra({ x: x, y: ty }); });
+  o += DRAW.brc({ x1: X[0], y1: G - 22, x2: X[1], y2: ty });
+  o += DRAW.brd({ x1: X[0] - 8, x2: X[1] + 8, y: ty }) + DRAW.brd({ x1: X[1] - 8, x2: X[2] + 44, y: ty });
+  o += DRAW.top({ x1: X[0], x2: X[1], y: ty }) + DRAW.top({ x1: X[1], x2: X[2], y: ty }) + DRAW.mid({ x1: X[0], x2: X[1], y: ty }) + DRAW.toe({ x1: X[1], x2: X[2], y: ty });
+  o += DRAW.lad({ x1: 22, y1: G, x2: 38, y2: ty - 4 });
+  o += '</g><g id="marks"></g>';
+  return o;
+}
+function inspectTap(px, py) {
+  var hit = L.defects.filter(function (d) { return !found[d.id] && Math.hypot(px - d.x, py - d.y) <= d.r; })[0];
+  var mk = document.getElementById('marks');
+  if (hit) {
+    found[hit.id] = 1; mk.insertAdjacentHTML('beforeend', '<g class="placed"><circle cx="' + hit.x + '" cy="' + hit.y + '" r="' + Math.min(hit.r, 26) + '" fill="rgba(45,190,96,.15)" stroke="#2DBE60" stroke-width="3.5"/></g>');
+    say('✓ ' + hit.t + '. ' + hit.w, 'ok'); hud();
+    if (Object.keys(found).length === L.defects.length) endInspect();
+  } else if (!L.defects.some(function (d) { return found[d.id] && Math.hypot(px - d.x, py - d.y) <= d.r; })) {
+    tleft = Math.max(0, tleft - 5); tick(true);
+    mk.insertAdjacentHTML('beforeend', '<g><text x="' + px + '" y="' + (py + 7) + '" text-anchor="middle" font-size="22" fill="#E24B4A" font-weight="800">✕</text></g>');
+    say('✕ المكان ده سليم. −5 ثواني.', 'bad');
+  }
+}
+function tick(now) { $('#tm').textContent = fmtT(tleft); if (!now) { tleft--; } if (tleft <= 0) { $('#tm').textContent = '0:00'; endInspect(); } }
+function endInspect() {
+  if (done) return; done = true; clearInterval(timer);
+  var mk = document.getElementById('marks');
+  L.defects.forEach(function (d) { if (!found[d.id]) mk.insertAdjacentHTML('beforeend', '<circle cx="' + d.x + '" cy="' + d.y + '" r="' + Math.min(d.r, 26) + '" fill="rgba(226,75,74,.15)" stroke="#E24B4A" stroke-width="3.5" stroke-dasharray="5 4"/>'); });
+  var n = Object.keys(found).length;
+  var h = '<h2>قرارك كمفتش: الكارت لونه إيه؟</h2><p>لقيت ' + n + ' من ' + L.defects.length + ' عيوب.</p><div class="tags"><button style="background:#0E6B3A" data-c="g">أخضر<br><small>آمنة</small></button><button style="background:#D9A400" data-c="y">أصفر<br><small>بشروط</small></button><button style="background:#B3261E" data-c="r">أحمر<br><small>ممنوع</small></button></div><div id="tw"></div>';
+  open(h);
+  $('#mc').querySelectorAll('[data-c]').forEach(function (b) {
+    b.onclick = function () {
+      var c = b.dataset.c, ok = c === 'r';
+      var why = ok ? 'صح. فيه عيوب خطيرة في الهيكل والحماية، فالسقالة ممنوع حد يطلعها لحد ما تتصلّح وتتفحص تاني.'
+        : c === 'y' ? 'غلط. الأصفر بيكون لاستخدام بشروط محددة ومعروفة، لكن هنا فيه عيوب في الهيكل والحماية تمنع أي استخدام.'
+        : 'غلط. فيه عيوب خطيرة، والكارت الأخضر معناه إن السقالة آمنة تماماً.';
+      if (!ok) mistakes.push(why.replace(/^غلط\.\s*/, ''));
+      var stars = (n === L.defects.length ? 3 : n >= 5 ? 2 : n >= 3 ? 1 : 0) - (ok ? 0 : 1); stars = Math.max(0, stars);
+      L.defects.forEach(function (d) { if (!found[d.id]) mistakes.push('فاتك: ' + d.t + '. ' + d.w); });
+      prog[L.id] = Math.max(prog[L.id] || 0, stars); saveProg();
+      close();
+      setTimeout(function () { endCard(stars, ok ? 'قرار صح!' : 'القرار محتاج مراجعة', 'لقيت ' + n + ' من ' + L.defects.length + ' عيوب', '<div class="why ' + (ok ? 'ok' : 'bad') + '">' + why + '</div>'); }, 200);
+    };
+  });
+}
+
+/* ---------- الشاشات ---------- */
+function open(h) { $('#mc').innerHTML = h; $('#mod').classList.add('on'); var f = $('#mc').querySelector('button'); if (f) f.focus(); }
+function close() { $('#mod').classList.remove('on'); }
+var curType = 'tf'; try { curType = localStorage.getItem('cc_game_type') || 'tf'; } catch (e) {}
+function typeLevels(t) { return LEVELS.filter(function (l) { return l.type === t; }); }
+function unlocked(l) { var a = typeLevels(l.type), i = a.indexOf(l); return i === 0 || (prog[a[i - 1].id] || 0) > 0; }
+function home() {
+  clearInterval(timer); $('#play').classList.remove('on'); $('#home').classList.add('on');
+  $('#types').innerHTML = TYPES.map(function (t) { return '<button role="tab" aria-selected="' + (t.id === curType) + '" data-t="' + t.id + '">' + t.n + '<small>' + t.e + '</small></button>'; }).join('');
+  $('#types').querySelectorAll('button').forEach(function (b) { b.onclick = function () { curType = b.dataset.t; try { localStorage.setItem('cc_game_type', curType); } catch (e) {} home(); }; });
+  $('#tdesc').textContent = TYPES.filter(function (t) { return t.id === curType; })[0].d;
+  var ls = typeLevels(curType);
+  $('#lvls').innerHTML = ls.map(function (l, i) {
+    var st = prog[l.id] || 0, u = unlocked(l);
+    return '<button class="lvl' + (u ? '' : ' lock') + '" data-id="' + l.id + '"' + (u ? '' : ' aria-disabled="true"') + '><span class="n">' + (u ? i + 1 : '🔒') + '</span><span><b>' + l.title + '</b><span>' + l.sub + '</span></span><span class="st">' + '★'.repeat(st) + '<i>' + '★'.repeat(3 - st) + '</i></span></button>';
+  }).join('');
+  $('#lvls').querySelectorAll('.lvl').forEach(function (b) { b.onclick = function () { var l = LEVELS.filter(function (x) { return x.id === b.dataset.id; })[0]; if (!unlocked(l)) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; } start(l); }; });
+}
+function start(def) {
+  clearInterval(timer);
+  L = { id: def.id, kind: def.kind, title: def.title, pieces: def.pieces ? shuffle(def.pieces) : null, final: def.final, sys: def.sys || null, jack: !!def.jack };
+  placed = {}; hearts = 3; mistakes = []; asked = {}; sel = null; found = {}; done = false; $('#extra').innerHTML = '';
+  $('#home').classList.remove('on'); $('#play').classList.add('on');
+  $('#ht').textContent = def.title;
+  if (def.kind === 'build') {
+    var b = def.build(); L.slots = b.slots; L.hints = !!def.hints; L.X = b.X; L.topY = b.topY; L.slope = def.slope || 0; L.jackExt = {};
+    L.stdBottom = function (i) { var s = L.slots.filter(function (x) { return x.id === 'std' + i; })[0]; var e = L.jackExt[i] || 0; return s.g - (L.jack ? 22 + e : 20); };
+    $('#tm').hidden = true; $('#tray').style.display = ''; sv.setAttribute('viewBox', def.vb || '0 0 400 440');
+    draw(); tray(); hud(); say('ابدأ من الأرض: اختار أول قطعة بتتحط قبل أي حاجة.', 'info');
+  } else {
+    L.defects = DEFSETS[def.dset]; L.slots = []; L.slope = 0;
+    $('#tray').style.display = 'none'; $('#tm').hidden = false; tleft = 90; sv.setAttribute('viewBox', '0 110 400 330');
+    sv.innerHTML = def.dset === 'tf' ? inspectScene() : sysScene(def.dset); hud(); say('دوس على كل عيب تشوفه في السقالة.', 'info');
+  }
+  var h = '<h2>' + def.title + '</h2><p style="color:#5A645D;margin-top:0">' + def.sub + '</p><ul>' + def.intro.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul><button class="btn" id="go">ابدأ</button>';
+  open(h);
+  $('#go').onclick = function () { close(); startT = Date.now(); if (def.kind === 'inspect') { tick(true); timer = setInterval(function () { tick(); }, 1000); } };
+}
+$('#bk').onclick = home;
+home();
+window.__game = { defects: function (k) { return DEFSETS[k]; }, target: function (t) { var s = L.slots.filter(function (x) { return x.type === t && !placed[x.id]; })[0]; if (!s) return null; var c = slotCenter(s), p = sv.createSVGPoint(); p.x = c[0]; p.y = c[1]; p = p.matrixTransform(sv.getScreenCTM()); return [p.x, p.y]; }, LEVELS: LEVELS, DEC: DEC, state: function () { return { placed: placed, hearts: hearts, found: found, done: done, mistakes: mistakes }; } };
+})();
+</script>
+</body>
+</html>
