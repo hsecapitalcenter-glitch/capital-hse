@@ -753,7 +753,11 @@ function endInspect() {
 }
 
 /* ---------- الشاشات ---------- */
-function open(h) { $('#mc').innerHTML = h; $('#mod').classList.add('on'); var f = $('#mc').querySelector('button'); if (f) f.focus(); }
+/* تجاهل الضغطة الشبح: الكليك اللي بيوصل بعد ما الشاشة اتفتحت من نفس اللمسة اللي فتحتها */
+var modDown = false;
+$('#mod').addEventListener('pointerdown', function () { modDown = true; }, true);
+$('#mod').addEventListener('click', function (e) { if (!modDown && e.detail !== 0) { e.preventDefault(); e.stopPropagation(); } }, true);
+function open(h) { modDown = false; $('#mc').innerHTML = h; $('#mod').classList.add('on'); var f = $('#mc').querySelector('button'); if (f) f.focus(); }
 function close() { $('#mod').classList.remove('on'); }
 var curType = 'tf'; try { curType = localStorage.getItem('cc_game_type') || 'tf'; } catch (e) {}
 function typeLevels(t) { return LEVELS.filter(function (l) { return l.type === t; }); }
