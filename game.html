@@ -89,6 +89,9 @@ button{font-family:inherit;cursor:pointer}
 .stars i{color:#E2DCCD;font-style:normal}
 .les{background:#FBF9F4;border-radius:12px;padding:8px 12px;margin:6px 0;font-size:13px;line-height:1.75}
 .les b{color:#8C1D18}
+.lockb{margin:12px 16px 0;background:#FBE6E3;color:#8C1D18;border-radius:14px;padding:12px 14px;font-size:13px;line-height:1.8;font-weight:600}
+.lockb b{font-size:16px;direction:ltr;display:inline-block}
+.lnote{margin:10px 16px 0;font-size:12px;color:var(--mut);line-height:1.7}
 .tags{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
 .tags button{border:0;border-radius:12px;padding:14px 4px;font-weight:800;font-size:14px;color:#fff}
 .lvlpanel{background:#fff;border-radius:14px;padding:10px 12px;margin:6px 8px 0;border:1.5px solid var(--line)}
@@ -134,6 +137,11 @@ function saveProg() { try { localStorage.setItem(KEY, JSON.stringify(prog)); } c
 
 /* ---------- حفظ التقدّم والإحصائيات على الحساب ---------- */
 function fbu() { return window.FB && window.FB.ready && window.FB.user ? window.FB : null; }
+/* ---------- قفل بعد الخسارة: القلوب بتتشحن في 30 دقيقة ---------- */
+var LOCKMS = 30 * 60 * 1000, LKEY = 'cc_game_lock';
+function lockUntil() { try { return +localStorage.getItem(LKEY) || 0; } catch (e) { return 0; } }
+function setLock(t) { try { localStorage.setItem(LKEY, String(t)); } catch (e) {} }
+function lost() { setLock(Date.now() + LOCKMS); rec(L.id, 'l'); }
 function rec(id, kind, stars) {
   var F = fbu(); if (!F) return;
   var ref = F.fs.doc(F.db, 'gameStats', F.user.uid);
@@ -143,11 +151,12 @@ function rec(id, kind, stars) {
       var lv = d.lv || {}, e = lv[id] || { p: 0, w: 0, l: 0, b: 0 };
       if (kind === 'p') { e.p++; d.plays = (d.plays || 0) + 1; }
       if (kind === 'w') { e.w++; d.wins = (d.wins || 0) + 1; e.b = Math.max(e.b || 0, stars || 0); }
-      if (kind === 'l') { e.l++; d.losses = (d.losses || 0) + 1; }
+      if (kind === 'l') { e.l++; d.losses = (d.losses || 0) + 1; d.lock = lockUntil(); }
+      if (kind !== 'p') { var qa = (L && L.qa) || 0, qc = (L && L.qc) || 0; e.qa = (e.qa || 0) + qa; e.qc = (e.qc || 0) + qc; d.qa = (d.qa || 0) + qa; d.qc = (d.qc || 0) + qc; }
       lv[id] = e; d.lv = lv;
       d.stars = 0; d.done = 0; Object.keys(lv).forEach(function (k) { d.stars += lv[k].b || 0; if (lv[k].b) d.done++; });
       d.last = F.fs.serverTimestamp();
-      tx.set(ref, { uid: F.user.uid, plays: d.plays || 0, wins: d.wins || 0, losses: d.losses || 0, stars: d.stars, done: d.done, last: d.last, lv: d.lv });
+      tx.set(ref, { uid: F.user.uid, plays: d.plays || 0, wins: d.wins || 0, losses: d.losses || 0, stars: d.stars, done: d.done, last: d.last, lv: d.lv, qa: d.qa || 0, qc: d.qc || 0, lock: d.lock || 0 });
     });
   }).catch(function (e) { console.warn('gameStats', e); });
 }
@@ -157,6 +166,7 @@ function syncProg() {
     if (!snap.exists()) return;
     var lv = snap.data().lv || {}, ch = false;
     Object.keys(lv).forEach(function (k) { if ((lv[k].b || 0) > (prog[k] || 0)) { prog[k] = lv[k].b; ch = true; } });
+    var lk = snap.data().lock || 0; if (lk > lockUntil()) { setLock(lk); ch = true; }
     if (ch) { saveProg(); if (document.getElementById('home').classList.contains('on')) home(); }
   }).catch(function () {});
 }
@@ -318,6 +328,78 @@ var DEC = {
     ['بتتسند على العرضيات من غير تثبيت', 'Just resting', 0, 'غلط. الدعامة لازم تكون مقفولة في الحلقات عشان تشتغل.'],
     ['مش لازمة، الحلقات كفاية', 'Not needed', 0, 'غلط. الحلقات بتقفل الوصلات، لكن الدعامات هي اللي بتمنع السقالة تتزق جنب.']] }
 };
+/* ---------- بنك أسئلة: كل قرار ليه أكتر من صيغة وبتتختار عشوائي كل مرة ---------- */
+var VAR = {
+  led: [{ q: 'ليه العرضية الطولية بتتربط في القائم بكلبس ثابت مش متحرك؟', o: [
+    ['لأن الكلبس الثابت (زاوية قائمة) بيشيل حمل أكبر وبيثبّت الزاوية على 90°', 'Right-angle coupler is load bearing', 1, 'صح. الكلبس الثابت هو الوصلة الشايلة للحمل بين القائم والعرضية، والمتحرك أضعف ومعمول للدعامات.'],
+    ['لأنه أرخص وأخف بس', 'Cheaper', 0, 'غلط. الاختيار هنا عشان الأمان والحمل، مش السعر.'],
+    ['مفيش فرق، أي كلبس ينفع', 'Any coupler', 0, 'غلط. الكلبس المتحرك مش معمول يشيل حمل العرضية الطولية.']] }],
+  tra: [{ q: 'ألواح المنصة في سقالة المواسير والكلابسات بتتسند على إيه؟', o: [
+    ['على العرضيات العرضية', 'Transoms', 1, 'صح. العرضيات العرضية هي اللي شايلة الألواح، وبتتربط في العرضيات الطولية بكلبس بوتلوج.'],
+    ['على الدرابزين', 'Guardrail', 0, 'غلط. الدرابزين للحماية من الوقوع، ومش معمول يشيل ألواح.'],
+    ['على الدعامات المايلة', 'Braces', 0, 'غلط. الدعامات بتمنع السقالة تتزق جنب، ومش بتشيل المنصة.']] }],
+  brc: [{ q: 'الدعامة المايلة في السقالة لازمتها إيه؟', o: [
+    ['تمنع السقالة إنها تتزق على جنب وتقع (Sway)', 'Prevents sway', 1, 'صح. الدعامات المايلة بتخلّي الهيكل ثابت وما يتحركش جنب أو قدام.'],
+    ['العمال يطلعوا عليها بدل السلم', 'Used as a ladder', 0, 'غلط. ممنوع تتسلق على الدعامات. الطلوع من السلم بس.'],
+    ['تشيل ألواح المنصة', 'Supports boards', 0, 'غلط. الألواح بتتسند على العرضيات العرضية.']] }],
+  brd: [{ q: 'لقيت طرف لوح طالع 35 سم بعد آخر عرضية. الحكم إيه؟', o: [
+    ['لوح مصيدة لازم يتعدل، لأن الحد الأقصى 30 سم', 'Trap board', 1, 'صح. حسب OSHA الطرف يطلع من 15 لـ30 سم. أكتر من كده لو حد داس على الطرف اللوح يقلب.'],
+    ['تمام، كل ما يطلع أكتر يبقى أأمن', 'Safe', 0, 'غلط. الطرف الطويل بيقلب لو حد داس عليه.'],
+    ['قصير ومحتاج يطلع أكتر', 'Too short', 0, 'غلط. ده أطول من المسموح مش أقصر.']] }],
+  top: [{ q: 'الدرابزين العلوي متركّب على 85 سم من أرضية المنصة. الحكم إيه؟', o: [
+    ['واطي ولازم يتعلّى، المطلوب من 97 سم لـ1.14 م (زي 1.10 م)', 'Too low', 1, 'صح. حسب OSHA الدرابزين العلوي من 97 سم لـ1.14 م، و85 سم واطي واللي واقف ممكن يتقلب من فوقه.'],
+    ['تمام ومطابق', 'OK', 0, 'غلط. 85 سم أوطى من الحد الأدنى (97 سم).'],
+    ['عالي زيادة ولازم يوطى', 'Too high', 0, 'غلط. ده أوطى من المطلوب مش أعلى.']] }],
+  mid: [{ q: 'لو الدرابزين العلوي متركّب على 1 متر، الدرابزين الأوسط يتركّب على كام؟', o: [
+    ['50 سم', '≈ 0.50 m', 1, 'صح. الدرابزين الأوسط بيتركّب في نص المسافة بين أرضية المنصة والدرابزين العلوي.'],
+    ['20 سم', '≈ 0.20 m', 0, 'غلط. واطي جداً، والفراغ اللي فوقه كبير ممكن حد يعدّي منه.'],
+    ['80 سم', '≈ 0.80 m', 0, 'غلط. قريب من العلوي، والفراغ اللي تحته كبير.']] }],
+  toe: [{ q: 'لوح الحافة لازم يكون ارتفاعه قد إيه على الأقل؟', o: [
+    ['حوالي 9 سم على الأقل', '≥ 3.5 in (≈ 9 cm)', 1, 'صح. حسب OSHA لوح الحافة ارتفاعه 9 سم على الأقل عشان يمنع العِدد والمواد تقع.'],
+    ['2 سم كفاية', '≈ 2 cm', 0, 'غلط. ارتفاع زي ده مش هيمنع حاجة تقع.'],
+    ['مش مهم ارتفاعه، المهم يكون موجود', 'Any height', 0, 'غلط. لازم يكون بارتفاع كفاية يمنع وقوع المواد.']] }],
+  lad: [{ q: 'السلم اللي بيطلّع على السقالة لازم يكون...', o: [
+    ['مربوط كويس في السقالة وطالع حوالي متر فوق المنصة', 'Secured + 1 m above', 1, 'صح. السلم لازم يتربط عشان ما يتحركش، ويطلع فوق المنصة عشان العامل يمسك فيه.'],
+    ['متسند وبس، وحد يمسكه من تحت', 'Held by a person', 0, 'غلط. لازم يكون مربوط، ومش معتمد على حد ماسكه.'],
+    ['أي سلم خشب موجود في الموقع', 'Any ladder', 0, 'غلط. السلم لازم يكون سليم ومناسب ومربوط.']] }],
+  tie: [{ q: 'عرض قاعدة السقالة 1.25 م. أقصى ارتفاع تقف فيه من غير ربط في المبنى كام؟', o: [
+    ['5 م', '4 × 1.25 = 5 m', 1, 'صح. لو الارتفاع أكتر من 4 أضعاف أصغر عرض للقاعدة لازم تتربط (4 × 1.25 = 5 م). السقالة دي 6 م فلازم ربط.'],
+    ['8 م', '≈ 8 m', 0, 'غلط. ده أكتر من 4 أضعاف العرض، والسقالة ممكن تميل وتقع.'],
+    ['مفيش حد، طول ما هي مستوية', 'No limit', 0, 'غلط. فيه حد: 4 أضعاف أصغر عرض للقاعدة.']] }],
+  jack: [{ q: 'القاعدة القابلة للضبط بتتحط على إيه؟', o: [
+    ['على لوح قاعدة', 'Sole board', 1, 'صح. لوح القاعدة بيوزّع الحمل على الأرض عشان القاعدة ما تغرزش.'],
+    ['على طوب عشان تعلّيها', 'Bricks', 0, 'غلط. ممنوع. الطوب ممكن يتكسر تحت الحمل والسقالة تقع.'],
+    ['على التربة على طول', 'Bare soil', 0, 'غلط. القاعدة ممكن تغرز في التربة والسقالة تميل.']] }],
+  tag: [{ q: 'وصلت الموقع ولقيت كارت السقالة أحمر. تعمل إيه؟', o: [
+    ['ممنوع تطلع عليها خالص لحد ما تتصلّح وتتفحص', 'Do not use', 1, 'صح. الكارت الأحمر معناه إن السقالة مش آمنة وممنوع حد يستخدمها.'],
+    ['تطلع بحذر لو الشغل بسيط', 'Use carefully', 0, 'غلط. الأحمر معناه ممنوع، مهما كان الشغل بسيط.'],
+    ['تطلع لو لابس حزام أمان', 'With harness', 0, 'غلط. الحزام مش بيصلّح سقالة فيها عيوب. ممنوع الاستخدام.']] }],
+  cl_led: [{ q: 'بعد ما حطيت أطراف العرضيات في الكاس السفلي، الخطوة الجاية إيه؟', o: [
+    ['تنزّل الكاس العلوي وتلفّه وتخبطه بالشاكوش لحد ما يقفل', 'Lock the top cup', 1, 'صح. من غير قفل الكاس العلوي العرضيات تفضل سايبة.'],
+    ['تربطها بكلابس عشان تبقى أقوى', 'Add couplers', 0, 'غلط. الكاب لوك بيتقفل بالكاسات، مش بكلابس.'],
+    ['تسيبها لحد ما الدور كله يخلص', 'Leave it', 0, 'غلط. كل نقطة تتقفل أول بأول، ومحدش يقف على دور مش مقفول.']] }],
+  cl_lock: [{ q: 'إزاي تتأكد إن الكاس العلوي اتقفل كويس؟', o: [
+    ['إنه اتخبط لحد ما ثبت، ومش بيتلف بالإيد', 'Tight, cannot turn by hand', 1, 'صح. الكاس المقفول صح ما يتحركش بالإيد.'],
+    ['لو نزل لوحده على الأطراف يبقى تمام', 'Dropped down only', 0, 'غلط. النزول لوحده مش قفل. لازم يتلف ويتخبط.'],
+    ['تبص عليه من تحت وخلاص', 'Visual only from below', 0, 'غلط. لازم تتأكد إنه ثابت فعلاً، مش بالنظر من بعيد.']] }],
+  cl_brc: [{ q: 'كل الكاسات اتقفلت كويس. لسه محتاج دعامات مايلة؟', o: [
+    ['أيوه، الدعامات هي اللي بتمنع الهيكل يتزق على جنب', 'Yes', 1, 'صح. الكاسات بتقفل الوصلات، لكن الثبات الجانبي من الدعامات.'],
+    ['لأ، الكاسات المقفولة كفاية', 'No', 0, 'غلط. من غير دعامات السقالة ممكن تميل وتقع.'],
+    ['بس لو الهوا شديد', 'Only in wind', 0, 'غلط. الدعامات جزء أساسي من التصميم في كل الظروف.']] }],
+  rl_led: [{ q: 'الفتحات الكبيرة في حلقة الرنج لوك بتُستخدم في إيه؟', o: [
+    ['الدعامات المايلة والعرضيات على زوايا مختلفة', 'Braces / other angles', 1, 'صح. الفتحات الكبيرة للزوايا المختلفة والدعامات، والصغيرة للعرضيات على 90°.'],
+    ['العرضيات العادية على 90°', 'Right-angle ledgers', 0, 'غلط. العرضيات على 90° مكانها الفتحات الصغيرة.'],
+    ['مالهاش استخدام', 'Nothing', 0, 'غلط. ليها استخدام: الدعامات والزوايا المختلفة.']] }],
+  rl_lock: [{ q: 'الخابور مش راضي يدخل للآخر في الفتحة. تعمل إيه؟', o: [
+    ['تراجع إن الراس قاعدة صح في الحلقة، وتعيد التركيب وتخبطه لحد ما يثبت', 'Reseat and hammer', 1, 'صح. الخابور لازم يدخل ويثبت تماماً، ولو فيه عيب في القطعة تتغيّر.'],
+    ['تسيبه كده، نص خابور كفاية', 'Leave it half in', 0, 'غلط. الخابور اللي مش داخل للآخر ممكن يطلع والعرضية تقع.'],
+    ['تحط مسمار جنبه', 'Add a nail', 0, 'غلط. ممنوع أي بديل للخابور الأصلي.']] }],
+  rl_brc: [{ q: 'راس الدعامة المايلة في الرنج لوك بتدخل في أنهي فتحة في الحلقة؟', o: [
+    ['الفتحة الكبيرة', 'Large hole', 1, 'صح. الدعامات بتتركّب في الفتحات الكبيرة اللي بتسمح بزوايا مختلفة، وتتقفل بخابور.'],
+    ['الفتحة الصغيرة', 'Small hole', 0, 'غلط. الفتحات الصغيرة للعرضيات على 90°.'],
+    ['فوق الحلقة بكلابس', 'Coupler', 0, 'غلط. في الرنج لوك الدعامة بتتقفل في الحلقة بخابور.']] }]
+};
+Object.keys(VAR).forEach(function (k) { if (DEC[k]) DEC[k] = [DEC[k]].concat(VAR[k]); });
 var BAD = {
   brick: 'ممنوع تسند السقالة على طوب أو بلوك: ممكن يتكسر تحت الحمل والسقالة تقع. استخدم قاعدة قابلة للضبط فوق لوح قاعدة.',
   wire: 'السلك مش بديل لقفل الكاس. الكاس العلوي لازم ينزل ويتلف ويتخبط بالشاكوش.',
@@ -453,6 +535,23 @@ var LEVELS = [
     intro: ['سقالة رنج لوك متركّبة ومستنية الكارت.', 'دوس على كل عيب تشوفه. عندك 90 ثانية، والدوسة الغلط بتخصم 5 ثواني.', 'ركّز على الخوابير والدعامات والمنصة.', 'في الآخر قرّر لون الكارت.'] }
 ];
 
+/* ---------- صيغ تانية لأسئلة آخر الليفل ---------- */
+var FVAR = {
+  tf2: { q: 'عامل عايز يقف على برميل فوق المنصة عشان يوصل لحتة عالية. تعمل إيه؟', o: [
+    ['تمنعه، وتعلّي المنصة بدور جديد بدرابزين لو محتاجين ارتفاع', '', 1, 'صح. ممنوع تستخدم براميل أو صناديق أو سلالم فوق المنصة عشان تزوّد الارتفاع.'],
+    ['تسيبه لو هيخلّص بسرعة', '', 0, 'غلط. الدرابزين بيبقى أوطى من وسطه، وممكن يقع من فوقه.'],
+    ['تسيبه لو لابس حزام أمان', '', 0, 'غلط. الحل الصح إن المنصة تتعلّى بأمان، مش الوقوف على حاجة غير ثابتة.']] },
+  cl2: { q: 'الهوا شديد جداً والسقالة بتهتز. تعمل إيه؟', o: [
+    ['توقف الشغل وتنزّل الناس، والسقالة تتفحص قبل ما ترجعوا', '', 1, 'صح. الشغل على السقالة في الهوا الشديد خطر، وبعد أي ظروف جوية صعبة لازم فحص.'],
+    ['تكمّلوا بسرعة عشان تخلصوا قبل ما الهوا يزيد', '', 0, 'غلط. الاستعجال في الظروف دي بيزوّد الخطر.'],
+    ['كل واحد يربط نفسه ويكمّل', '', 0, 'غلط. الحزام مش بيمنع السقالة نفسها إنها تتأذي أو المواد تطير.']] },
+  rl2: { q: 'عامل عايز يشيل دعامة مايلة مؤقتاً عشان يعدّي مواسير. مين يقرر؟', o: [
+    ['شخص مؤهل يراجع ويوافق، ويحط بديل قبل الشيل', '', 1, 'صح. أي تعديل في السقالة بيبقى بموافقة شخص مؤهل ومع بديل يحافظ على ثباتها، وبعدها فحص.'],
+    ['العامل نفسه طالما هيرجّعها', '', 0, 'غلط. شيل جزء من الهيكل من غير مراجعة ممكن يوقّع السقالة.'],
+    ['محدش، دعامة واحدة مش هتفرق', '', 0, 'غلط. كل دعامة ليها دور في ثبات السقالة.']] }
+};
+LEVELS.forEach(function (l) { if (FVAR[l.id]) l.final = [l.final, FVAR[l.id]]; });
+
 /* ---------- خلط عشوائي ---------- */
 function shuffle(a) {
   var b = a.slice(), same = true, tries = 0;
@@ -576,8 +675,8 @@ function place(s) {
   draw(); tray(); hud();
   if (Object.keys(placed).filter(function (k) { return k !== 'level'; }).length >= L.slots.length) finishBuild();
 }
-function mistake(t) {
-  hearts--; mistakes.push(t); say('✕ ' + t, 'bad');
+function mistake(t, review) {
+  hearts--; mistakes.push(review || t); say('✕ ' + t, 'bad');
   var st = $('#stage'); st.classList.remove('shake'); void st.offsetWidth; st.classList.add('shake');
   if (navigator.vibrate) navigator.vibrate(120);
   hud();
@@ -599,15 +698,23 @@ function showLevel() {
 
 /* ---------- القرارات ---------- */
 function decide(d, ok) {
+  if (Array.isArray(d)) d = d[Math.floor(Math.random() * d.length)];
   var h = '<h2>' + d.q + '</h2>';
   shuffle(d.o.map(function (x, i) { return i; })).forEach(function (i) { var x = d.o[i]; h += '<button class="opt" data-i="' + i + '">' + x[0] + (x[1] ? '<small>' + x[1] + '</small>' : '') + '</button>'; });
   h += '<div id="dw"></div>';
   open(h);
   $('#mc').querySelectorAll('.opt').forEach(function (b) {
     b.onclick = function () {
-      var x = d.o[+b.dataset.i];
-      if (x[2]) { $('#mc').querySelectorAll('.opt').forEach(function (z) { z.disabled = true; }); b.style.borderColor = '#0E6B3A'; b.style.background = '#E9F3EC'; $('#dw').innerHTML = '<div class="why ok">' + x[3] + '</div><button class="btn" id="dgo">كمّل</button>'; $('#dgo').onclick = function () { close(); ok(); }; }
-      else { b.classList.add('no'); b.disabled = true; $('#dw').innerHTML = '<div class="why bad">' + x[3] + '</div>'; mistake(x[3].replace(/^غلط\.\s*/, '')); if (hearts <= 0) close(); }
+      var x = d.o[+b.dataset.i], good = d.o.filter(function (y) { return y[2]; })[0];
+      $('#mc').querySelectorAll('.opt').forEach(function (z) { z.disabled = true; });
+      L.qa = (L.qa || 0) + 1;
+      if (x[2]) { L.qc = (L.qc || 0) + 1; b.style.borderColor = '#0E6B3A'; b.style.background = '#E9F3EC'; $('#dw').innerHTML = '<div class="why ok">' + x[3] + '</div><button class="btn" id="dgo">كمّل</button>'; $('#dgo').onclick = function () { close(); ok(); }; }
+      else {
+        b.classList.add('no');
+        mistake('إجابة غلط · خسرت قلب', '<b>' + d.q + '</b><br>إجابتك: ' + x[0] + '<br>الإجابة الصح: ' + good[0] + '. ' + good[3].replace(/^صح\.\s*/, ''));
+        if (hearts <= 0) { close(); return; }
+        $('#dw').innerHTML = '<div class="why bad">إجابة غلط، وخسرت قلب. الإجابة الصح وشرحها هتلاقيهم في آخر الليفل.</div><button class="btn" id="dgo">كمّل</button>'; $('#dgo').onclick = function () { close(); ok(); };
+      }
     };
   });
 }
@@ -627,7 +734,7 @@ function collapse() {
   done = true; L.failed = true; sel = null; tray(); $('#extra').innerHTML = '';
   var g = document.getElementById('scaf');
   if (g) { g.style.transformOrigin = '300px ' + G + 'px'; g.style.transformBox = 'view-box'; g.classList.add('fall'); requestAnimationFrame(function () { g.style.transform = 'rotate(-24deg) translateY(30px)'; g.style.opacity = '.35'; }); }
-  say('💥 السقالة وقعت!', 'bad'); rec(L.id, 'l');
+  say('💥 السقالة وقعت!', 'bad'); lost();
   setTimeout(function () { endCard(0, 'السقالة وقعت!', 'في الحقيقة الغلط في التركيب ممكن يوقّع السقالة باللي عليها.'); }, 1500);
 }
 function fmtT(s) { return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
@@ -635,11 +742,15 @@ function endCard(stars, title, sub, extra) {
   var h = '<div class="stars">' + '★'.repeat(stars) + '<i>' + '★'.repeat(3 - stars) + '</i></div><h2 style="text-align:center">' + title + '</h2><p style="text-align:center;color:#5A645D">' + sub + '</p>' + (extra || '');
   if (mistakes.length) h += '<p style="font-weight:800;margin-top:10px">اتعلّم من الغلطات:</p>' + mistakes.map(function (m) { return '<div class="les">' + m + '</div>'; }).join('');
   var idx = LEVELS.indexOf(LEVELS.filter(function (x) { return x.id === L.id; })[0]), nx = LEVELS[idx + 1] && LEVELS[idx + 1].type === LEVELS[idx].type ? LEVELS[idx + 1] : null;
-  if (stars && nx) h += '<button class="btn gd" id="e_next">الليفل اللي بعده</button>';
-  h += '<button class="btn' + (stars ? ' ln' : '') + '" id="e_re">أعيد الليفل</button><button class="btn ln" id="e_home">كل الليفلات</button>';
+  var lk = lockUntil() > Date.now();
+  if (lk) h += '<div class="why bad">⏳ خسرت الليفل. القلوب بتتشحن، وتقدر تلعب تاني بعد 30 دقيقة. راجع الغلطات اللي فوق لحد ما الوقت يخلص.</div>';
+  else if (nx && stars >= 2 || nx && (prog[nx.id] || 0) > 0) h += '<button class="btn gd" id="e_next">الليفل اللي بعده</button>';
+  else if (nx && stars === 1) h += '<div class="why bad">محتاج نجمتين على الأقل عشان يفتح الليفل اللي بعده. حاول تاني بغلطات أقل.</div>';
+  if (!lk) h += '<button class="btn' + (stars >= 2 ? ' ln' : '') + '" id="e_re">أعيد الليفل</button>';
+  h += '<button class="btn ln" id="e_home">كل الليفلات</button>';
   open(h);
   if ($('#e_next')) $('#e_next').onclick = function () { close(); start(nx); };
-  $('#e_re').onclick = function () { close(); start(LEVELS[idx]); };
+  if ($('#e_re')) $('#e_re').onclick = function () { close(); start(LEVELS[idx]); };
   $('#e_home').onclick = function () { close(); home(); };
 }
 
@@ -745,7 +856,8 @@ function endInspect() {
       if (!ok) mistakes.push(why.replace(/^غلط\.\s*/, ''));
       var stars = (n === L.defects.length ? 3 : n >= 5 ? 2 : n >= 3 ? 1 : 0) - (ok ? 0 : 1); stars = Math.max(0, stars);
       L.defects.forEach(function (d) { if (!found[d.id]) mistakes.push('فاتك: ' + d.t + '. ' + d.w); });
-      prog[L.id] = Math.max(prog[L.id] || 0, stars); saveProg(); rec(L.id, stars ? 'w' : 'l', stars);
+      L.qa = 1; L.qc = ok ? 1 : 0;
+      prog[L.id] = Math.max(prog[L.id] || 0, stars); saveProg(); if (stars) rec(L.id, 'w', stars); else lost();
       close();
       setTimeout(function () { endCard(stars, ok ? 'قرار صح!' : 'القرار محتاج مراجعة', 'لقيت ' + n + ' من ' + L.defects.length + ' عيوب', '<div class="why ' + (ok ? 'ok' : 'bad') + '">' + why + '</div>'); }, 200);
     };
@@ -761,22 +873,31 @@ function open(h) { modDown = false; $('#mc').innerHTML = h; $('#mod').classList.
 function close() { $('#mod').classList.remove('on'); }
 var curType = 'tf'; try { curType = localStorage.getItem('cc_game_type') || 'tf'; } catch (e) {}
 function typeLevels(t) { return LEVELS.filter(function (l) { return l.type === t; }); }
-function unlocked(l) { var a = typeLevels(l.type), i = a.indexOf(l); return i === 0 || (prog[a[i - 1].id] || 0) > 0; }
+function unlocked(l) { var a = typeLevels(l.type), i = a.indexOf(l); return i === 0 || (prog[a[i - 1].id] || 0) >= 2 || (prog[l.id] || 0) > 0; }
+var lockT = null;
+function lockBanner() {
+  clearInterval(lockT); var el = $('#lockb'); if (!el) return;
+  var upd = function () { var s = Math.ceil((lockUntil() - Date.now()) / 1000); if (s <= 0) { clearInterval(lockT); home(); return; } $('#lkt').textContent = fmtT(s); };
+  upd(); lockT = setInterval(upd, 1000);
+}
 function home() {
   clearInterval(timer); $('#play').classList.remove('on'); $('#home').classList.add('on');
   $('#types').innerHTML = TYPES.map(function (t) { return '<button role="tab" aria-selected="' + (t.id === curType) + '" data-t="' + t.id + '">' + t.n + '<small>' + t.e + '</small></button>'; }).join('');
   $('#types').querySelectorAll('button').forEach(function (b) { b.onclick = function () { curType = b.dataset.t; try { localStorage.setItem('cc_game_type', curType); } catch (e) {} home(); }; });
   $('#tdesc').textContent = TYPES.filter(function (t) { return t.id === curType; })[0].d;
   var ls = typeLevels(curType);
-  $('#lvls').innerHTML = ls.map(function (l, i) {
+  var lk = lockUntil() > Date.now();
+  $('#lvls').innerHTML = (lk ? '<div class="lockb" id="lockb">⏳ خسرت آخر ليفل لعبته، والقلوب بتتشحن. تقدر تلعب تاني بعد <b id="lkt"></b></div>' : '') + ls.map(function (l, i) {
     var st = prog[l.id] || 0, u = unlocked(l);
     return '<button class="lvl' + (u ? '' : ' lock') + '" data-id="' + l.id + '"' + (u ? '' : ' aria-disabled="true"') + '><span class="n">' + (u ? i + 1 : '🔒') + '</span><span><b>' + l.title + '</b><span>' + l.sub + '</span></span><span class="st">' + '★'.repeat(st) + '<i>' + '★'.repeat(3 - st) + '</i></span></button>';
-  }).join('');
-  $('#lvls').querySelectorAll('.lvl').forEach(function (b) { b.onclick = function () { var l = LEVELS.filter(function (x) { return x.id === b.dataset.id; })[0]; if (!unlocked(l)) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; } start(l); }; });
+  }).join('') + '<p class="lnote">كل ليفل بيفتح لما تاخد نجمتين على الأقل في اللي قبله. ولو خسرت ليفل هتستنى 30 دقيقة قبل ما تلعب تاني.</p>';
+  if (lk) lockBanner();
+  $('#lvls').querySelectorAll('.lvl').forEach(function (b) { b.onclick = function () { var l = LEVELS.filter(function (x) { return x.id === b.dataset.id; })[0]; if (lockUntil() > Date.now() || !unlocked(l)) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; } start(l); }; });
 }
 function start(def) {
   clearInterval(timer);
-  L = { id: def.id, kind: def.kind, title: def.title, pieces: def.pieces ? shuffle(def.pieces) : null, final: def.final, sys: def.sys || null, jack: !!def.jack };
+  if (lockUntil() > Date.now()) { home(); return; }
+  L = { id: def.id, kind: def.kind, title: def.title, pieces: def.pieces ? shuffle(def.pieces) : null, final: def.final, sys: def.sys || null, jack: !!def.jack, qa: 0, qc: 0 };
   placed = {}; hearts = 3; mistakes = []; asked = {}; sel = null; found = {}; done = false; $('#extra').innerHTML = '';
   $('#home').classList.remove('on'); $('#play').classList.add('on');
   $('#ht').textContent = def.title;
@@ -790,7 +911,7 @@ function start(def) {
     $('#tray').style.display = 'none'; $('#tm').hidden = false; tleft = 90; sv.setAttribute('viewBox', '0 110 400 330');
     sv.innerHTML = def.dset === 'tf' ? inspectScene() : sysScene(def.dset); hud(); say('دوس على كل عيب تشوفه في السقالة.', 'info');
   }
-  var h = '<h2>' + def.title + '</h2><p style="color:#5A645D;margin-top:0">' + def.sub + '</p><ul>' + def.intro.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul><button class="btn" id="go">ابدأ</button>';
+  var h = '<h2>' + def.title + '</h2><p style="color:#5A645D;margin-top:0">' + def.sub + '</p><ul>' + def.intro.concat(def.kind === 'build' ? ['كل سؤال ليه فرصة واحدة بس، والإجابة الصح هتعرفها في آخر الليفل.'] : []).concat(['لو خسرت الليفل هتستنى 30 دقيقة قبل ما تلعب تاني.']).map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul><button class="btn" id="go">ابدأ</button>';
   open(h);
   $('#go').onclick = function () { close(); startT = Date.now(); rec(def.id, 'p'); if (def.kind === 'inspect') { tick(true); timer = setInterval(function () { tick(); }, 1000); } };
 }
