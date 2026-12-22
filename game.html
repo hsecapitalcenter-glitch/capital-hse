@@ -89,6 +89,34 @@ button{font-family:inherit;cursor:pointer}
 .stars i{color:#E2DCCD;font-style:normal}
 .les{background:#FBF9F4;border-radius:12px;padding:8px 12px;margin:6px 0;font-size:13px;line-height:1.75}
 .les b{color:#8C1D18}
+.bar2{display:flex;gap:6px;align-items:center;background:#fff;border-bottom:1px solid #E4DED2;padding:6px 12px;font-size:13px;font-weight:700}
+.bar2 span{background:#F3EFE6;border-radius:999px;padding:4px 10px;white-space:nowrap}
+.bar2 .cb{background:#FFE7C2;color:#8A4B00}.bar2 .cb.hot{background:#FF8A3D;color:#fff}
+.bar2 .snd{margin-inline-start:auto;border:0;background:#F3EFE6;border-radius:999px;padding:4px 10px;font:inherit}
+.hub{display:flex;gap:6px;margin-top:12px;background:rgba(255,255,255,.12);border-radius:12px;padding:4px}
+.hub a,.hub span{flex:1;text-align:center;padding:8px 4px;border-radius:9px;font-size:13.5px;font-weight:700;text-decoration:none;color:#fff}
+.hub span{background:#fff;color:#084523}
+.lvl.boss{background:linear-gradient(135deg,#1C2430,#2E3B4E);color:#fff;border:0}
+.lvl.boss span{color:#C9D3E0}.lvl.boss .n{background:#BA7517;color:#fff}
+.stage.night{background:linear-gradient(#0B1220,#1E2A3C)}
+.stage.night svg{filter:brightness(.62) saturate(.85)}
+.ev2{border-radius:14px;padding:10px 12px;margin-bottom:10px;background:#FBE6E3;border:2px solid #E7A39B}
+.ev2.safe{background:#EEF4FB;border-color:#A9C4E4}
+.ev2 > b{display:block;font-size:15.5px;margin-bottom:2px}
+.ev2 small{font-size:12.5px;line-height:1.7}
+.cd{height:8px;background:#F2D3CF;border-radius:99px;overflow:hidden;margin-top:8px}
+.cd i{display:block;height:100%;background:#8C1D18;width:100%}
+.evb{display:flex;gap:6px}
+.evb button{flex:1;border:0;border-radius:12px;padding:14px 4px;font-weight:800;font-size:14px;color:#fff;font-family:inherit}
+.evb .s{background:#C0392B}.evb .h{background:#D68910}.evb .g{background:#1E7D4E}
+.scorebig{text-align:center;font-size:28px;font-weight:800;color:#084523;margin-top:4px}
+.recl{text-align:center;font-size:13px;font-weight:700;color:#BA7517;margin-bottom:6px}
+.brk{background:#F7F4EE;border-radius:12px;padding:8px 12px;font-size:13px;line-height:2;margin:6px 0}
+.brk div{display:flex;justify-content:space-between}
+.fly{position:fixed;font-weight:800;color:#0E6B3A;pointer-events:none;animation:fly 1s forwards;z-index:20;font-size:16px}
+.fly.neg{color:#8C1D18}
+@keyframes fly{to{transform:translateY(-40px);opacity:0}}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1B1B1B;color:#fff;padding:10px 16px;border-radius:12px;font-size:13px;z-index:30}
 .lockb{margin:12px 16px 0;background:#FBE6E3;color:#8C1D18;border-radius:14px;padding:12px 14px;font-size:13px;line-height:1.8;font-weight:600}
 .lockb b{font-size:16px;direction:ltr;display:inline-block}
 .lnote{margin:10px 16px 0;font-size:12px;color:var(--mut);line-height:1.7}
@@ -103,7 +131,7 @@ button{font-family:inherit;cursor:pointer}
 
 <!-- اختيار الليفل -->
 <section class="scr on" id="home">
-  <div class="top"><a class="out" href="/#/home">→ رجوع للبرنامج</a><h1>لعبة السيفتي · السقالات</h1><p>اختار نوع السقالة اللي هتشتغل بيه</p><div class="types" id="types" role="tablist" aria-label="نوع السقالة"></div></div>
+  <div class="top"><a class="out" href="/#/home">→ رجوع للبرنامج</a><h1>لعبة السيفتي · السقالات</h1><p>اختار نوع السقالة اللي هتشتغل بيه</p><div class="hub"><span>🧱 السقالات</span><a href="lift.html">🏗️ الرفع</a></div><div class="types" id="types" role="tablist" aria-label="نوع السقالة"></div></div>
   <p class="tdesc" id="tdesc"></p>
   <div id="lvls"></div>
   <div class="soon">فريم · برج متحرك · معلّقة · كابولية<br>جايين في التحديثات الجاية</div>
@@ -117,6 +145,7 @@ button{font-family:inherit;cursor:pointer}
     <div class="tm" id="tm" hidden></div>
     <div class="lv" id="hl" aria-label="القلوب"></div>
   </div>
+  <div class="bar2"><span id="scr">⭐ 0</span><span class="cb" id="cmb">🔥 ×1</span><span id="clk">⏱ 0:00</span><button class="snd" id="snd" aria-label="الصوت">🔊</button></div>
   <div class="pbar"><i id="pb"></i></div>
   <div class="stage" id="stage"><svg id="sv" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" role="img" aria-label="منطقة الشغل"></svg></div>
   <div id="extra"></div>
@@ -142,7 +171,7 @@ var LOCKMS = 30 * 60 * 1000, LKEY = 'cc_game_lock';
 function lockUntil() { try { return +localStorage.getItem(LKEY) || 0; } catch (e) { return 0; } }
 function setLock(t) { try { localStorage.setItem(LKEY, String(t)); } catch (e) {} }
 function lost() { setLock(Date.now() + LOCKMS); rec(L.id, 'l'); }
-function rec(id, kind, stars) {
+function rec(id, kind, stars, score) {
   var F = fbu(); if (!F) return;
   var ref = F.fs.doc(F.db, 'gameStats', F.user.uid);
   F.fs.runTransaction(F.db, function (tx) {
@@ -150,7 +179,7 @@ function rec(id, kind, stars) {
       var d = snap.exists() ? snap.data() : { uid: F.user.uid, plays: 0, wins: 0, losses: 0, stars: 0, done: 0, lv: {} };
       var lv = d.lv || {}, e = lv[id] || { p: 0, w: 0, l: 0, b: 0 };
       if (kind === 'p') { e.p++; d.plays = (d.plays || 0) + 1; }
-      if (kind === 'w') { e.w++; d.wins = (d.wins || 0) + 1; e.b = Math.max(e.b || 0, stars || 0); }
+      if (kind === 'w') { e.w++; d.wins = (d.wins || 0) + 1; e.b = Math.max(e.b || 0, stars || 0); e.s = Math.max(e.s || 0, score || 0); }
       if (kind === 'l') { e.l++; d.losses = (d.losses || 0) + 1; d.lock = lockUntil(); }
       if (kind !== 'p') { var qa = (L && L.qa) || 0, qc = (L && L.qc) || 0; e.qa = (e.qa || 0) + qa; e.qc = (e.qc || 0) + qc; d.qa = (d.qa || 0) + qa; d.qc = (d.qc || 0) + qc; }
       lv[id] = e; d.lv = lv;
@@ -535,6 +564,15 @@ var LEVELS = [
     intro: ['سقالة رنج لوك متركّبة ومستنية الكارت.', 'دوس على كل عيب تشوفه. عندك 90 ثانية، والدوسة الغلط بتخصم 5 ثواني.', 'ركّز على الخوابير والدعامات والمنصة.', 'في الآخر قرّر لون الكارت.'] }
 ];
 
+/* ---------- ليفلات الزعيم ---------- */
+[['tf2', 'tf3', 'tfb', '👑 الزعيم: سقالة الليل', 'مواسير وكلابسات · 6 م بالليل · من غير مساعدة · 3 مفاجآت · قلبين'],
+ ['cl2', 'cl3', 'clb', '👑 الزعيم: كاب لوك الليل', 'كاب لوك · 6 م بالليل · 3 مفاجآت · قلبين'],
+ ['rl2', 'rl3', 'rlb', '👑 الزعيم: رنج لوك الليل', 'رنج لوك · 6 م بالليل · 3 مفاجآت · قلبين']].forEach(function (b) {
+  var src = LEVELS.filter(function (x) { return x.id === b[0]; })[0], i3 = LEVELS.indexOf(LEVELS.filter(function (x) { return x.id === b[1]; })[0]);
+  LEVELS.splice(i3 + 1, 0, Object.assign({}, src, { id: b[2], boss: true, hints: false, title: b[3], sub: b[4],
+    intro: ['سقالة 6 م على أرض مايلة، بالليل والرؤية ضعيفة.', 'مفيش أي مساعدة: مفيش أماكن مضيئة.', '<b>3 مفاجآت</b> وقت التركيب، ووقتك <b>3 ثواني</b> بس لكل واحدة.', 'معاك <b>قلبين بس</b>، والنقط ×2.'] }));
+});
+
 /* ---------- صيغ تانية لأسئلة آخر الليفل ---------- */
 var FVAR = {
   tf2: { q: 'عامل عايز يقف على برميل فوق المنصة عشان يوصل لحتة عالية. تعمل إيه؟', o: [
@@ -566,8 +604,97 @@ function shuffle(a) {
 var L = null, placed = {}, hearts = 3, mistakes = [], asked = {}, sel = null, startT = 0, timer = null, tleft = 0, found = {}, done = false;
 var sv = $('#sv');
 
+/* ---------- نقط وكومبو وأصوات ---------- */
+var PT = { score: 0, combo: 1, best: 1 }, clkT = null, muted = false;
+try { muted = localStorage.getItem('cc_game_mute') === '1'; } catch (e) {}
+var AC = null;
+function ac() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
+function tone(f, d, type, vol, when, slide) { var c = ac(); if (!c || muted) return; var t = c.currentTime + (when || 0), o = c.createOscillator(), g = c.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d); g.gain.setValueAtTime(vol || 0.15, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + d + 0.02); }
+function noise(d, vol) { var c = ac(); if (!c || muted) return; var n = Math.floor(c.sampleRate * d), b = c.createBuffer(1, n, c.sampleRate), x = b.getChannelData(0); for (var i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / n); var s = c.createBufferSource(), g = c.createGain(); s.buffer = b; g.gain.value = vol || 0.3; s.connect(g); g.connect(c.destination); s.start(); }
+function vib(p) { try { if (!muted && navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
+var SFX = {
+  click: function () { tone(700, 0.05, 'square', 0.05); },
+  ok: function () { tone(660, 0.1, 'sine', 0.15); tone(990, 0.15, 'sine', 0.15, 0.09); },
+  bad: function () { tone(180, 0.3, 'sawtooth', 0.12); },
+  alarm: function () { for (var i = 0; i < 4; i++) { tone(880, 0.12, 'square', 0.09, i * 0.25); tone(660, 0.12, 'square', 0.09, i * 0.25 + 0.12); } vib([100, 60, 100, 60, 100]); },
+  crash: function () { noise(0.6, 0.5); tone(90, 0.7, 'sawtooth', 0.2, 0.05, 35); vib([250, 80, 250]); },
+  win: function () { [523, 659, 784, 1046].forEach(function (f, i) { tone(f, 0.18, 'triangle', 0.16, i * 0.12); }); vib([60, 40, 60]); },
+  combo: function (n) { tone(500 + n * 120, 0.1, 'triangle', 0.13); },
+  thunder: function () { noise(1.2, 0.45); vib([300]); }
+};
+function sfx(k, a) { try { SFX[k](a); } catch (e) {} }
+function updBar() { $('#scr').textContent = '⭐ ' + PT.score; var c = $('#cmb'); c.textContent = '🔥 ×' + PT.combo; c.classList.toggle('hot', PT.combo >= 3); }
+function addScore(v) {
+  v = Math.round(v * (L && L.boss ? 2 : 1)); PT.score = Math.max(0, PT.score + v); updBar();
+  var f = document.createElement('div'); f.className = 'fly' + (v < 0 ? ' neg' : ''); f.textContent = (v > 0 ? '+' : '') + v;
+  var r = $('#scr').getBoundingClientRect(); f.style.left = (r.left + 10) + 'px'; f.style.top = (r.bottom + 4) + 'px'; document.body.appendChild(f); setTimeout(function () { f.remove(); }, 1000);
+}
+function ptsRight(b) { addScore((b || 100) * PT.combo); PT.combo = Math.min(5, PT.combo + 1); PT.best = Math.max(PT.best, PT.combo); if (PT.combo >= 3) sfx('combo', PT.combo); updBar(); }
+function toast(t) { var d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 2200); }
+function bestKey() { return 'cc_game_best_' + L.id; }
+function endScore(stars) {
+  var secs = Math.round((Date.now() - startT) / 1000), mult = L.boss ? 2 : 1, before = PT.score;
+  var timeB = Math.max(0, 600 - secs * 3), heartB = Math.max(0, hearts) * 200, doneB = stars ? 500 : 0;
+  if (!stars) { timeB = 0; heartB = 0; }
+  PT.score += (doneB + timeB + heartB) * mult;
+  var best = 0; try { best = +localStorage.getItem(bestKey()) || 0; } catch (e) {}
+  var isRec = stars && PT.score > best; if (isRec) try { localStorage.setItem(bestKey(), PT.score); } catch (e) {}
+  return '<div class="scorebig">⭐ ' + PT.score + '</div>' + (isRec ? '<div class="recl">🏆 رقم قياسي جديد!</div>' : best ? '<div class="recl" style="color:#6B6B6B">رقمك القياسي: ' + best + '</div>' : '') +
+    (stars ? '<div class="brk"><div><span>نقط القطع والأسئلة والتصرفات</span><b>' + before + '</b></div><div><span>إنهاء الليفل' + (mult > 1 ? ' ×2' : '') + '</span><b>+' + doneB * mult + '</b></div><div><span>سرعة (' + fmtT(secs) + ')</span><b>+' + timeB * mult + '</b></div><div><span>قلوب فاضلة</span><b>+' + heartB * mult + '</b></div><div><span>أعلى كومبو</span><b>🔥 ×' + PT.best + '</b></div><div><span>صح من أول مرة</span><b>' + (L.qc || 0) + ' من ' + (L.qa || 0) + '</b></div></div>' : '');
+}
+function share() {
+  var text = '🧱 أنا جبت ' + PT.score + ' نقطة في «' + L.title.replace('👑 ', '') + '» في لعبة السيفتي على برنامج CAPITAL CENTER OF HSE.\nتقدر تكسر رقمي؟ 😎', url = 'https://capitalcenter-hse.web.app';
+  if (navigator.share) navigator.share({ title: 'تحدّي لعبة السيفتي', text: text, url: url }).catch(function () {});
+  else { try { navigator.clipboard.writeText(text + '\n' + url).then(function () { toast('اتنسخ التحدي، ابعته لصاحبك'); }); } catch (e) { toast(text); } }
+}
+
+/* ---------- مفاجآت وقت التركيب ---------- */
+var SEV = [
+  { id: 'wind', need: 's', title: '💨 الرياح شديدة جداً والسقالة بتهتز!', info: 'سرعة الرياح عالية والمواد بتطير من فوق.', why: 'الشغل على السقالة في الرياح الشديدة خطر: توقف الشغل وتنزّل الناس لحد ما الهوا يهدى، وبعدها السقالة تتفحص.' },
+  { id: 'early', need: 'h', title: '🚶 عامل طالع على السقالة قبل ما تخلص!', info: 'السقالة لسه ناقصة ومفيش عليها كارت فحص.', why: 'ممنوع حد يطلع على سقالة مش كاملة ومش متفحصة. تصفّر وتنزّله فوراً.' },
+  { id: 'remove', need: 'h', title: '🔧 عامل بيفك دعامة عشان تعدّيه!', info: 'بيشيل دعامة مايلة من غير ما حد يراجع.', why: 'ممنوع أي حد يشيل أي جزء من السقالة من غير موافقة الشخص المؤهل. تصفّر وتوقفه فوراً.' },
+  { id: 'storm', need: 's', title: '🌩️ برق قريب!', info: 'فيه برق في السما وصوت رعد قريب من الموقع.', why: 'السقالة معدن وعالية: البرق خطر. توقف الشغل وتنزّل الناس.' },
+  { id: 'overload', need: 'h', title: '🧱 عامل بيرص شكاير أسمنت كتير على دور واحد!', info: 'الحمل على المنصة شكله أكتر من المسموح.', why: 'تحميل المنصة أكتر من حملها المسموح ممكن يوقّعها. تصفّر وتوقف الرص فوراً.' },
+  { id: 'calm', need: 'g', safe: 1, title: '💨 هوا خفيف', info: 'الهوا خفيف والسقالة ثابتة.', why: 'هوا خفيف ومفيش خطر: كمّل الشغل.' },
+  { id: 'super', need: 'g', safe: 1, title: '👷 المشرف بيعدّي يتابع الشغل', info: 'المشرف واقف برّه منطقة الشغل وبيتفرج.', why: 'وجود المشرف برّه منطقة الشغل مش خطر: كمّل.' },
+  { id: 'truck', need: 'g', safe: 1, title: '🚚 عربية المواد وصلت برّه المنطقة', info: 'العربية واقفة بعيد عن السقالة.', why: 'العربية برّه منطقة الشغل: كمّل الشغل عادي.' }
+];
+var SBTN = { s: '🛑 وقّف الشغل', h: '📢 صفّارة إنذار', g: '▶️ كمّل' };
+function pickSev(k, minD) {
+  var d = shuffle(SEV.filter(function (e) { return !e.safe; })), s = shuffle(SEV.filter(function (e) { return e.safe; })), out = d.slice(0, minD);
+  while (out.length < k) out.push(Math.random() < 0.45 && s.length ? s.pop() : d[out.length] || s.pop());
+  out = shuffle(out); var res = [];
+  for (var i = 0; i < k; i++) res.push({ e: out[i], at: 0.2 + (0.65 / k) * i + Math.random() * (0.65 / k - 0.03), done: false });
+  return res;
+}
+function maybeEvent() {
+  if (!L.evs || done) return false;
+  var n = Object.keys(placed).filter(function (k) { return k !== 'level'; }).length, f = n / L.slots.length;
+  var x = L.evs.filter(function (e) { return !e.done && f >= e.at; })[0];
+  if (!x) return false;
+  x.done = true; var e = x.e, t0 = performance.now(); L.curEv = e;
+  if (e.id === 'storm') sfx('thunder'); else if (!e.safe) sfx('alarm'); else sfx('click');
+  open('<div class="ev2' + (e.safe ? ' safe' : '') + '"><b>' + e.title + '</b><small>' + e.info + '</small><div class="cd"><i id="cdb"></i></div></div><div class="evb"><button class="s" data-a="s">' + SBTN.s + '</button><button class="h" data-a="h">' + SBTN.h + '</button><button class="g" data-a="g">' + SBTN.g + '</button></div>');
+  var fin = false;
+  function res(a) {
+    if (fin) return; fin = true; close(); L.curEv = null;
+    var frac = Math.max(0, 1 - (performance.now() - t0) / L.evT);
+    L.qa = (L.qa || 0) + 1;
+    if (a === e.need || (a === null && e.need === 'g')) {
+      L.qc = (L.qc || 0) + 1;
+      if (a !== null) { ptsRight(150 + Math.round(250 * frac)); sfx('ok'); }
+      say('✅ ' + (a === null ? '' : 'تصرف صح' + (frac > 0.6 ? ' وسريع! ' : '. ')) + e.why, 'ok');
+    } else if (e.safe) { PT.combo = 1; addScore(-100); sfx('bad'); updBar(); say('⏸️ وقّفت من غير داعي، وضيّعت وقت (−100). ' + e.why, 'bad'); }
+    else if (a === 's' && e.need === 'h') { PT.combo = 1; addScore(60); updBar(); say('🟡 وقّفت، بس كان لازم تصفّر كمان عشان العامل ياخد باله. ' + e.why, 'info'); }
+    else mistake(a === null ? 'اتأخرت في التصرف!' : 'تصرف غلط!', '<b>' + e.title.replace(/^\S+\s/, '') + '</b><br>' + (a === null ? 'اتأخرت ومتصرفتش في الوقت' : 'اخترت «' + SBTN[a].replace(/^\S+\s/, '') + '»') + '.<br>الصح: «' + SBTN[e.need].replace(/^\S+\s/, '') + '». ' + e.why);
+  }
+  $('#mc').querySelectorAll('[data-a]').forEach(function (b) { b.onclick = function () { res(b.dataset.a); }; });
+  (function f(t) { if (fin) return; var k = Math.max(0, 1 - (t - t0) / L.evT), c = $('#cdb'); if (c) c.style.width = (k * 100) + '%'; if (k <= 0) return res(null); requestAnimationFrame(f); })(t0);
+  return true;
+}
+
 function hud() {
-  $('#hl').textContent = L.kind === 'build' ? '❤️'.repeat(hearts) + '🤍'.repeat(3 - hearts) : '';
+  $('#hl').textContent = L.kind === 'build' ? '❤️'.repeat(Math.max(0, hearts)) + '🤍'.repeat(Math.max(0, (L.maxH || 3) - hearts)) : '';
   var tot = L.kind === 'build' ? L.slots.length : L.defects.length, n = L.kind === 'build' ? Object.keys(placed).filter(function (k) { return k !== 'level'; }).length : Object.keys(found).length;
   $('#pb').style.width = (n / tot * 100) + '%';
   $('#hs').textContent = L.kind === 'build' ? ('القطع: ' + n + ' من ' + tot) : ('العيوب: ' + n + ' من ' + tot);
@@ -672,11 +799,12 @@ function place(s) {
   if (!left) sel = null;
   say('✓ ' + pname(s.type) + (left ? ' · فاضل ' + left : ' · خلصت'), 'ok');
   if (L.slope && s.type === 'std' && s.i === 2) { L.jackExt = L.jackExt || {}; showLevel(); }
-  draw(); tray(); hud();
+  draw(); tray(); hud(); addScore(20); sfx('click');
   if (Object.keys(placed).filter(function (k) { return k !== 'level'; }).length >= L.slots.length) finishBuild();
+  else maybeEvent();
 }
 function mistake(t, review) {
-  hearts--; mistakes.push(review || t); say('✕ ' + t, 'bad');
+  hearts--; mistakes.push(review || t); say('✕ ' + t, 'bad'); PT.combo = 1; updBar(); sfx('bad');
   var st = $('#stage'); st.classList.remove('shake'); void st.offsetWidth; st.classList.add('shake');
   if (navigator.vibrate) navigator.vibrate(120);
   hud();
@@ -708,7 +836,7 @@ function decide(d, ok) {
       var x = d.o[+b.dataset.i], good = d.o.filter(function (y) { return y[2]; })[0];
       $('#mc').querySelectorAll('.opt').forEach(function (z) { z.disabled = true; });
       L.qa = (L.qa || 0) + 1;
-      if (x[2]) { L.qc = (L.qc || 0) + 1; b.style.borderColor = '#0E6B3A'; b.style.background = '#E9F3EC'; $('#dw').innerHTML = '<div class="why ok">' + x[3] + '</div><button class="btn" id="dgo">كمّل</button>'; $('#dgo').onclick = function () { close(); ok(); }; }
+      if (x[2]) { L.qc = (L.qc || 0) + 1; ptsRight(100); sfx('ok'); b.style.borderColor = '#0E6B3A'; b.style.background = '#E9F3EC'; $('#dw').innerHTML = '<div class="why ok">' + x[3] + '</div><button class="btn" id="dgo">كمّل</button>'; $('#dgo').onclick = function () { close(); ok(); }; }
       else {
         b.classList.add('no');
         mistake('إجابة غلط · خسرت قلب', '<b>' + d.q + '</b><br>إجابتك: ' + x[0] + '<br>الإجابة الصح: ' + good[0] + '. ' + good[3].replace(/^صح\.\s*/, ''));
@@ -723,9 +851,10 @@ function decide(d, ok) {
 function finishBuild() {
   done = true; sel = null; draw(); tray();
   var end = function () {
-    var secs = Math.round((Date.now() - startT) / 1000), stars = hearts;
-    prog[L.id] = Math.max(prog[L.id] || 0, stars); saveProg(); rec(L.id, 'w', stars);
-    endCard(stars, 'السقالة آمنة ومفحوصة!', 'الوقت ' + fmtT(secs) + ' · ' + (3 - hearts) + ' غلطة');
+    var secs = Math.round((Date.now() - startT) / 1000), stars = L.boss ? (hearts >= 2 ? 3 : 2) : hearts;
+    var sx = endScore(stars); sfx('win');
+    prog[L.id] = Math.max(prog[L.id] || 0, stars); saveProg(); rec(L.id, 'w', stars, PT.score);
+    endCard(stars, L.boss ? '👑 هزمت الزعيم!' : 'السقالة آمنة ومفحوصة!', 'الوقت ' + fmtT(secs) + ' · ' + ((L.maxH || 3) - hearts) + ' غلطة', sx);
   };
   say('🎉 السقالة خلصت والعامل طلع عليها بأمان.', 'ok');
   if (L.final) setTimeout(function () { decide(L.final, end); }, 700); else setTimeout(end, 900);
@@ -734,8 +863,8 @@ function collapse() {
   done = true; L.failed = true; sel = null; tray(); $('#extra').innerHTML = '';
   var g = document.getElementById('scaf');
   if (g) { g.style.transformOrigin = '300px ' + G + 'px'; g.style.transformBox = 'view-box'; g.classList.add('fall'); requestAnimationFrame(function () { g.style.transform = 'rotate(-24deg) translateY(30px)'; g.style.opacity = '.35'; }); }
-  say('💥 السقالة وقعت!', 'bad'); lost();
-  setTimeout(function () { endCard(0, 'السقالة وقعت!', 'في الحقيقة الغلط في التركيب ممكن يوقّع السقالة باللي عليها.'); }, 1500);
+  say('💥 السقالة وقعت!', 'bad'); lost(); sfx('crash'); clearInterval(clkT);
+  setTimeout(function () { endCard(0, 'السقالة وقعت!', 'في الحقيقة الغلط في التركيب ممكن يوقّع السقالة باللي عليها.', endScore(0)); }, 1500);
 }
 function fmtT(s) { return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
 function endCard(stars, title, sub, extra) {
@@ -744,13 +873,16 @@ function endCard(stars, title, sub, extra) {
   var idx = LEVELS.indexOf(LEVELS.filter(function (x) { return x.id === L.id; })[0]), nx = LEVELS[idx + 1] && LEVELS[idx + 1].type === LEVELS[idx].type ? LEVELS[idx + 1] : null;
   var lk = lockUntil() > Date.now();
   if (lk) h += '<div class="why bad">⏳ خسرت الليفل. القلوب بتتشحن، وتقدر تلعب تاني بعد 30 دقيقة. راجع الغلطات اللي فوق لحد ما الوقت يخلص.</div>';
-  else if (nx && stars >= 2 || nx && (prog[nx.id] || 0) > 0) h += '<button class="btn gd" id="e_next">الليفل اللي بعده</button>';
+  else if (nx && stars >= 2 || nx && (prog[nx.id] || 0) > 0) h += '<button class="btn' + (nx.boss ? '" style="background:#1C2430' : ' gd') + '" id="e_next">' + (nx.boss ? '👑 اتفتح ليفل الزعيم! جرّبه' : 'الليفل اللي بعده') + '</button>';
   else if (nx && stars === 1) h += '<div class="why bad">محتاج نجمتين على الأقل عشان يفتح الليفل اللي بعده. حاول تاني بغلطات أقل.</div>';
+  if (stars) h += '<button class="btn gd" id="e_share">🏆 تحدّى صاحبك</button>';
   if (!lk) h += '<button class="btn' + (stars >= 2 ? ' ln' : '') + '" id="e_re">أعيد الليفل</button>';
   h += '<button class="btn ln" id="e_home">كل الليفلات</button>';
   open(h);
   if ($('#e_next')) $('#e_next').onclick = function () { close(); start(nx); };
   if ($('#e_re')) $('#e_re').onclick = function () { close(); start(LEVELS[idx]); };
+  if ($('#e_share')) $('#e_share').onclick = share;
+  clearInterval(clkT);
   $('#e_home').onclick = function () { close(); home(); };
 }
 
@@ -831,12 +963,12 @@ function inspectTap(px, py) {
   var mk = document.getElementById('marks');
   if (hit) {
     found[hit.id] = 1; mk.insertAdjacentHTML('beforeend', '<g class="placed"><circle cx="' + hit.x + '" cy="' + hit.y + '" r="' + Math.min(hit.r, 26) + '" fill="rgba(45,190,96,.15)" stroke="#2DBE60" stroke-width="3.5"/></g>');
-    say('✓ ' + hit.t + '. ' + hit.w, 'ok'); hud();
+    say('✓ ' + hit.t + '. ' + hit.w, 'ok'); hud(); ptsRight(120); sfx('ok');
     if (Object.keys(found).length === L.defects.length) endInspect();
   } else if (!L.defects.some(function (d) { return found[d.id] && Math.hypot(px - d.x, py - d.y) <= d.r; })) {
     tleft = Math.max(0, tleft - 5); tick(true);
     mk.insertAdjacentHTML('beforeend', '<g><text x="' + px + '" y="' + (py + 7) + '" text-anchor="middle" font-size="22" fill="#E24B4A" font-weight="800">✕</text></g>');
-    say('✕ المكان ده سليم. −5 ثواني.', 'bad');
+    say('✕ المكان ده سليم. −5 ثواني.', 'bad'); PT.combo = 1; addScore(-50); sfx('bad'); updBar();
   }
 }
 function tick(now) { $('#tm').textContent = fmtT(tleft); if (!now) { tleft--; } if (tleft <= 0) { $('#tm').textContent = '0:00'; endInspect(); } }
@@ -857,9 +989,11 @@ function endInspect() {
       var stars = (n === L.defects.length ? 3 : n >= 5 ? 2 : n >= 3 ? 1 : 0) - (ok ? 0 : 1); stars = Math.max(0, stars);
       L.defects.forEach(function (d) { if (!found[d.id]) mistakes.push('فاتك: ' + d.t + '. ' + d.w); });
       L.qa = 1; L.qc = ok ? 1 : 0;
-      prog[L.id] = Math.max(prog[L.id] || 0, stars); saveProg(); if (stars) rec(L.id, 'w', stars); else lost();
+      if (ok) ptsRight(150);
+      var sx = endScore(stars); if (stars) sfx('win'); else sfx('bad');
+      prog[L.id] = Math.max(prog[L.id] || 0, stars); saveProg(); if (stars) rec(L.id, 'w', stars, PT.score); else lost();
       close();
-      setTimeout(function () { endCard(stars, ok ? 'قرار صح!' : 'القرار محتاج مراجعة', 'لقيت ' + n + ' من ' + L.defects.length + ' عيوب', '<div class="why ' + (ok ? 'ok' : 'bad') + '">' + why + '</div>'); }, 200);
+      setTimeout(function () { endCard(stars, ok ? 'قرار صح!' : 'القرار محتاج مراجعة', 'لقيت ' + n + ' من ' + L.defects.length + ' عيوب', '<div class="why ' + (ok ? 'ok' : 'bad') + '">' + why + '</div>' + sx); }, 200);
     };
   });
 }
@@ -881,7 +1015,7 @@ function lockBanner() {
   upd(); lockT = setInterval(upd, 1000);
 }
 function home() {
-  clearInterval(timer); $('#play').classList.remove('on'); $('#home').classList.add('on');
+  clearInterval(timer); clearInterval(clkT); done = true; $('#play').classList.remove('on'); $('#home').classList.add('on');
   $('#types').innerHTML = TYPES.map(function (t) { return '<button role="tab" aria-selected="' + (t.id === curType) + '" data-t="' + t.id + '">' + t.n + '<small>' + t.e + '</small></button>'; }).join('');
   $('#types').querySelectorAll('button').forEach(function (b) { b.onclick = function () { curType = b.dataset.t; try { localStorage.setItem('cc_game_type', curType); } catch (e) {} home(); }; });
   $('#tdesc').textContent = TYPES.filter(function (t) { return t.id === curType; })[0].d;
@@ -889,8 +1023,9 @@ function home() {
   var lk = lockUntil() > Date.now();
   $('#lvls').innerHTML = (lk ? '<div class="lockb" id="lockb">⏳ خسرت آخر ليفل لعبته، والقلوب بتتشحن. تقدر تلعب تاني بعد <b id="lkt"></b></div>' : '') + ls.map(function (l, i) {
     var st = prog[l.id] || 0, u = unlocked(l);
-    return '<button class="lvl' + (u ? '' : ' lock') + '" data-id="' + l.id + '"' + (u ? '' : ' aria-disabled="true"') + '><span class="n">' + (u ? i + 1 : '🔒') + '</span><span><b>' + l.title + '</b><span>' + l.sub + '</span></span><span class="st">' + '★'.repeat(st) + '<i>' + '★'.repeat(3 - st) + '</i></span></button>';
-  }).join('') + '<p class="lnote">كل ليفل بيفتح لما تاخد نجمتين على الأقل في اللي قبله. ولو خسرت ليفل هتستنى 30 دقيقة قبل ما تلعب تاني.</p>';
+    var bs = 0; try { bs = +localStorage.getItem('cc_game_best_' + l.id) || 0; } catch (e) {}
+    return '<button class="lvl' + (l.boss ? ' boss' : '') + (u ? '' : ' lock') + '" data-id="' + l.id + '"' + (u ? '' : ' aria-disabled="true"') + '><span class="n">' + (u ? (l.boss ? '👑' : i + 1) : '🔒') + '</span><span><b>' + l.title + '</b><span>' + l.sub + '</span></span><span class="st">' + '★'.repeat(st) + '<i>' + '★'.repeat(3 - st) + '</i>' + (bs ? '<br><small style="font-size:11px;color:#BA7517">⭐ ' + bs + '</small>' : '') + '</span></button>';
+  }).join('') + '<p class="lnote">كل ليفل بيفتح لما تاخد نجمتين على الأقل في اللي قبله، وليفل الزعيم 👑 بيفتح بعد ليفل التفتيش. ولو خسرت ليفل هتستنى 30 دقيقة قبل ما تلعب تاني.<br>⚡ وقت التركيب هتحصل مفاجآت · 🔥 جاوب صح ورا بعض عشان الكومبو يضاعف نقطك.</p>';
   if (lk) lockBanner();
   $('#lvls').querySelectorAll('.lvl').forEach(function (b) { b.onclick = function () { var l = LEVELS.filter(function (x) { return x.id === b.dataset.id; })[0]; if (lockUntil() > Date.now() || !unlocked(l)) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; } start(l); }; });
 }
@@ -898,7 +1033,10 @@ function start(def) {
   clearInterval(timer);
   if (lockUntil() > Date.now()) { home(); return; }
   L = { id: def.id, kind: def.kind, title: def.title, pieces: def.pieces ? shuffle(def.pieces) : null, final: def.final, sys: def.sys || null, jack: !!def.jack, qa: 0, qc: 0 };
-  placed = {}; hearts = 3; mistakes = []; asked = {}; sel = null; found = {}; done = false; $('#extra').innerHTML = '';
+  placed = {}; hearts = def.boss ? 2 : 3; mistakes = []; asked = {}; sel = null; found = {}; done = false; $('#extra').innerHTML = '';
+  L.maxH = hearts; L.boss = !!def.boss; PT = { score: 0, combo: 1, best: 1 }; updBar(); $('#clk').textContent = '⏱ 0:00';
+  $('#stage').classList.toggle('night', !!def.boss);
+  if (def.kind === 'build') { L.evT = def.boss ? 3000 : 5000; L.evs = pickSev(def.boss ? 3 : (Math.random() < 0.5 ? 1 : 2), def.boss ? 2 : 1); }
   $('#home').classList.remove('on'); $('#play').classList.add('on');
   $('#ht').textContent = def.title;
   if (def.kind === 'build') {
@@ -911,13 +1049,15 @@ function start(def) {
     $('#tray').style.display = 'none'; $('#tm').hidden = false; tleft = 90; sv.setAttribute('viewBox', '0 110 400 330');
     sv.innerHTML = def.dset === 'tf' ? inspectScene() : sysScene(def.dset); hud(); say('دوس على كل عيب تشوفه في السقالة.', 'info');
   }
-  var h = '<h2>' + def.title + '</h2><p style="color:#5A645D;margin-top:0">' + def.sub + '</p><ul>' + def.intro.concat(def.kind === 'build' ? ['كل سؤال ليه فرصة واحدة بس، والإجابة الصح هتعرفها في آخر الليفل.'] : []).concat(['لو خسرت الليفل هتستنى 30 دقيقة قبل ما تلعب تاني.']).map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul><button class="btn" id="go">ابدأ</button>';
+  var h = '<h2>' + def.title + '</h2><p style="color:#5A645D;margin-top:0">' + def.sub + '</p><ul>' + def.intro.concat(def.kind === 'build' ? ['كل سؤال ليه فرصة واحدة بس، والإجابة الصح هتعرفها في آخر الليفل.', '⚡ وقت التركيب هتحصل مفاجآت: اختار «وقّف» أو «صفّارة» أو «كمّل» قبل ما الوقت يخلص.'] : []).concat(['لو خسرت الليفل هتستنى 30 دقيقة قبل ما تلعب تاني.']).map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul><button class="btn" id="go">ابدأ</button>';
   open(h);
-  $('#go').onclick = function () { close(); startT = Date.now(); rec(def.id, 'p'); if (def.kind === 'inspect') { tick(true); timer = setInterval(function () { tick(); }, 1000); } };
+  $('#go').onclick = function () { close(); ac(); startT = Date.now(); rec(def.id, 'p'); clearInterval(clkT); clkT = setInterval(function () { if (!done) $('#clk').textContent = '⏱ ' + fmtT(Math.round((Date.now() - startT) / 1000)); }, 1000); if (def.kind === 'inspect') { tick(true); timer = setInterval(function () { tick(); }, 1000); } };
 }
 $('#bk').onclick = home;
+$('#snd').textContent = muted ? '🔇' : '🔊';
+$('#snd').onclick = function () { muted = !muted; try { localStorage.setItem('cc_game_mute', muted ? '1' : '0'); } catch (e) {} this.textContent = muted ? '🔇' : '🔊'; if (!muted) sfx('click'); };
 home();
-window.__game = { defects: function (k) { return DEFSETS[k]; }, target: function (t) { var s = L.slots.filter(function (x) { return x.type === t && !placed[x.id]; })[0]; if (!s) return null; var c = slotCenter(s), p = sv.createSVGPoint(); p.x = c[0]; p.y = c[1]; p = p.matrixTransform(sv.getScreenCTM()); return [p.x, p.y]; }, LEVELS: LEVELS, DEC: DEC, state: function () { return { placed: placed, hearts: hearts, found: found, done: done, mistakes: mistakes }; } };
+window.__game = { defects: function (k) { return DEFSETS[k]; }, target: function (t) { var s = L.slots.filter(function (x) { return x.type === t && !placed[x.id]; })[0]; if (!s) return null; var c = slotCenter(s), p = sv.createSVGPoint(); p.x = c[0]; p.y = c[1]; p = p.matrixTransform(sv.getScreenCTM()); return [p.x, p.y]; }, LEVELS: LEVELS, DEC: DEC, state: function () { return { placed: placed, hearts: hearts, found: found, done: done, mistakes: mistakes, score: PT.score, combo: PT.combo, L: L }; } };
 })();
 </script>
 <script type="module" src="fb.js"></script>
