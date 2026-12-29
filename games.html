@@ -147,7 +147,7 @@ ul.intro{margin:0 0 12px;padding-inline-start:18px;font-size:13.5px;line-height:
   <div class="top">
     <a class="out" href="/#/home">→ رجوع للبرنامج</a>
     <h1>ألعاب السيفتي 🎮</h1>
-    <p>8 ألعاب من شغل الموقع الحقيقي. العب، واتعلم، وتحدّى صحابك.</p>
+    <p>8 ألعاب عن مواقف بتحصل في المواقع: سقالات، ورفع، وحريق، وأماكن محصورة، وارتفاعات، وصيد مخاطر، وإسعافات، ومعدات وقاية.</p>
   </div>
   <div class="tot" id="tot"></div>
   <div class="ggrid" id="gg"></div>
@@ -163,7 +163,7 @@ ul.intro{margin:0 0 12px;padding-inline-start:18px;font-size:13.5px;line-height:
   </div>
   <div class="tabs" id="tabs"></div>
   <div id="lvls"></div>
-  <div class="note">🎲 كل مرة أسئلة ومواقف جديدة · ⏱ كل جولة ليها وقت · 🔥 جاوب صح ورا بعض عشان الكومبو يضاعف نقطك.<br>كل ليفل بيفتح لما تاخد نجمتين على الأقل في اللي قبله، وليفل الزعيم 👑 بيفتح بعد الليفل التالت. ولو خسرت هتستنى 30 دقيقة قبل ما تلعب تاني.</div>
+  <div class="note">الأسئلة بتتغيّر كل مرة، وكل جولة ليها وقت، ولو جاوبت صح كذا مرة ورا بعض الكومبو بيضاعف نقطك.<br>كل ليفل بيفتح لما تاخد نجمتين على الأقل في اللي قبله، وليفل الزعيم 👑 بيفتح بعد الليفل التالت. ولو خسرت هتستنى 30 دقيقة قبل ما تلعب تاني.</div>
 </section>
 
 <section class="scr" id="play">
@@ -1000,7 +1000,7 @@ var HOT_O = function () { return O('رتّب خطوات تصريح الشغل ا
 
 addGame({
   id: 'fire', ic: '🔥', n: 'مكافحة الحريق', e: 'Fire Fighting', short: 'اختار الطفاية الصح، واخلي المبنى، وراقب الشغل الساخن',
-  d: 'حريق بيبدأ قدامك. اختار الطفاية الصح، واطلع من أقرب مخرج، وراقب اللحام قبل ما الشرار يولّع المكان.',
+  d: 'فيها أنواع الطفايات وطريقة PASS، وخريطة إخلاء بتتغيّر كل مرة، وتصريح الشغل الساخن والفاير ووتش.',
   types: [{ id: 'ext', n: 'الطفايات', e: 'Fire Extinguishers' }, { id: 'evc', n: 'الإخلاء', e: 'Emergency Evacuation' }, { id: 'hot', n: 'الشغل الساخن', e: 'Hot Work' }],
   levels: [
     { id: 'fe1', type: 'ext', t: 'اختار الطفاية الصح', s: 'كل حريق وليه طفايته · 8 جولات', intro: ['حريق بيبدأ في مكان مختلف كل جولة.', 'اختار أنسب طفاية قبل ما الوقت يخلص (12 ثانية).'], gen: function () { return timed(take(SEL, 5).concat(take(CLS, 3)), 12000); } },
@@ -1010,7 +1010,7 @@ addGame({
     { id: 'fv1', type: 'evc', t: 'جرس الإنذار ضرب', s: 'تتصرف إزاي أول ما الإنذار يضرب', intro: ['جرس الحريق ضرب. كل جولة قرار لازم تاخده بسرعة.', 'وفي النص رتّب خطوات RACE.'], gen: function () { return timed(take(EVAC_B, 5), 12000).concat([RACE_O()]).concat(timed(take(EVAC_B, 2), 12000)); } },
     { id: 'fv2', type: 'evc', t: 'طريق الهروب', s: 'خريطة المبنى · اختار أقرب مخرج آمن', intro: ['خريطة المبنى قدامك، والحريق في مكان مختلف كل مرة.', 'اختار أقرب مخرج بعيد عن النار والدخان، في 10 ثواني.'], gen: function () { var a = []; for (var i = 0; i < 5; i++) a.push(routeRound()); return timed(a.concat(take(EVAC_B, 2)), 10000); } },
     { id: 'fv3', type: 'evc', t: 'فاير وردن', s: 'Fire Warden · التمشيط والعدّ ونقطة التجمع', intro: ['إنت مسؤول الحريق (Fire Warden) في الدور.', 'تمشيط، وعدّ، وناس محتاجة مساعدة.'], gen: function () { return timed(take(WARDEN, 5).concat(take(EVAC_B, 2)), 14000); } },
-    { id: 'fvb', type: 'evc', boss: 1, t: '👑 الزعيم: إخلاء برج', s: 'دخان · مخارج مقفولة · 7 ثواني · قلبين', intro: ['برج مكاتب، والحريق بيتنقل.', 'خرايط وقرارات ورا بعض، والوقت قليل.'], gen: function () { var a = [routeRound(), routeRound(), routeRound()]; return alarm(timed(a.concat(take(EVAC_B, 3), take(WARDEN, 3)), 10000)); } },
+    { id: 'fvb', type: 'evc', boss: 1, t: '👑 الزعيم: إخلاء برج', s: 'دخان · مخارج مقفولة · 7 ثواني · قلبين', intro: ['برج مكاتب، والحريق بيتنقل.', '3 خرايط إخلاء، وبعدها أسئلة الإخلاء والفاير وردن.'], gen: function () { var a = [routeRound(), routeRound(), routeRound()]; return alarm(timed(a.concat(take(EVAC_B, 3), take(WARDEN, 3)), 10000)); } },
     { id: 'fh1', type: 'hot', t: 'تصريح الشغل الساخن', s: 'Hot Work Permit · 11 متر · قياس الغاز', intro: ['قبل أي لحام أو قطع أو جلخ لازم تصريح.', 'رتّب خطوات التصريح، وجاوب على أسئلة الموقع.'], gen: function () { return [HOT_O()].concat(timed(take(HOT_B, 6), 14000)); } },
     { id: 'fh2', type: 'hot', t: 'فاير ووتش', s: 'Fire Watch · مفاجآت وقت اللحام', intro: ['إنت الفاير ووتش جنب اللحّام.', 'مفاجآت هتحصل، وعندك 8 ثواني تتصرف.'], gen: function () { return timed(take(WATCH, 5).concat(take(HOT_B, 2)), 8000); } },
     { id: 'fh3', type: 'hot', t: 'إنت المفتش: منطقة اللحام', s: 'أسطوانات · خراطيم · مواد بتولّع', intro: ['منطقة لحام قبل ما تمضي على التصريح.', 'فيه <b>5 عيوب</b>، وعندك <b>60 ثانية</b>.'], gen: function () { return [hotHunt(5, 60000)].concat(timed(take(HOT_B, 2), 12000)); } },
@@ -1112,21 +1112,21 @@ var RESCUE_O = function () { return O('رتّب خطوات الإنقاذ لو �
 
 addGame({
   id: 'cs', ic: '☠️', n: 'الأماكن المحصورة', e: 'Confined Space', short: 'تصريح الدخول، وقياس الغاز، والستاند باي والإنقاذ',
-  d: 'خزانات وبيارات ومواسير. اعزل، وقيس الغاز، وراقب، واعرف تنقذ صح من غير ما تبقى ضحية جديدة.',
+  d: 'قياس الغاز بجهاز 4-Gas وحدوده، وخطوات تصريح الدخول والعزل، ودور الستاند باي لو العامل اللي جوه وقع.',
   types: [{ id: 'ptw', n: 'تصريح الدخول', e: 'Entry Permit' }, { id: 'gas', n: 'قياس الغازات', e: 'Gas Test' }, { id: 'rsc', n: 'الستاند باي والإنقاذ', e: 'Standby & Rescue' }],
   levels: [
     { id: 'cp1', type: 'ptw', t: 'جهّز تصريح الدخول', s: 'Entry Permit · خطوات الدخول بالترتيب', intro: ['فيه شغل جوه خزان. قبل ما حد يدخل لازم التصريح.', 'رتّب خطوات الدخول، وبعدين جاوب على أسئلة الموقع.'], gen: function () { return [PERMIT_O()].concat(timed(take(CS_B, 6), 14000)); } },
     { id: 'cp2', type: 'ptw', t: 'العزل · LOTO', s: 'Lock Out / Tag Out · Blinding', intro: ['اعزل كل مصادر الطاقة قبل الدخول.', 'أقفال وكروت وسدّادات، وكل جولة ليها 14 ثانية.'], gen: function () { return timed(take(LOTO_B, 5).concat(take(CS_B, 2)), 14000); } },
     { id: 'cp3', type: 'ptw', t: 'إنت المفتش: قبل الدخول', s: 'ستاند باي · ترايبود · بلوّر · تصريح', intro: ['الخزان جاهز للدخول؟ دوس على كل عيب.', 'فيه <b>5 عيوب</b>، وعندك <b>60 ثانية</b>.'], gen: function () { return [preHunt(5, 60000)].concat(timed(take(CS_B, 2), 12000)); } },
-    { id: 'cpb', type: 'ptw', boss: 1, t: '👑 الزعيم: دخول خزان كيماويات', s: 'تفتيش · عزل · ترتيب · قلبين', intro: ['خزان كان فيه كيماويات، ودخول عاجل.', 'تفتيش سريع، وعزل، وترتيب، والوقت قليل.'], gen: function () { return [preHunt(6, 50000)].concat(timed(take(LOTO_B, 3), 10000), [T(PERMIT_O(), 40000)], timed(take(CS_B, 2), 10000)); } },
+    { id: 'cpb', type: 'ptw', boss: 1, t: '👑 الزعيم: دخول خزان كيماويات', s: 'تفتيش · عزل · ترتيب · قلبين', intro: ['خزان كان فيه كيماويات، ودخول عاجل.', 'تفتيش سريع، وبعدين أسئلة العزل وترتيب الخطوات.'], gen: function () { return [preHunt(6, 50000)].concat(timed(take(LOTO_B, 3), 10000), [T(PERMIT_O(), 40000)], timed(take(CS_B, 2), 10000)); } },
     { id: 'cg1', type: 'gas', t: 'اقرا جهاز الغاز', s: '4-Gas Detector · مسموح ولا ممنوع؟', intro: ['جهاز الغاز (4-Gas) بيقرا: O₂ وLEL وH₂S وCO.', 'قرّر: الدخول مسموح، ولا ممنوع وليه، في 15 ثانية.'], gen: function () { return timed([gasRound(), gasRound(), gasRound(), gasRound(), gasRound('ok')].concat(take(GAS_B, 2)), 15000); } },
     { id: 'cg2', type: 'gas', t: 'حدود الغازات وطريقة القياس', s: 'الحدود · الترتيب · فوق ونص وتحت', intro: ['الحدود اللي لازم تحفظها، وطريقة القياس الصح.', 'رتّب خطوات القياس، وجاوب.'], gen: function () { return [O('رتّب خطوات قياس الغاز قبل الدخول', ['Bump Test للجهاز', 'قياس من برّه الفتحة الأول', 'أكسجين (O₂)', 'غاز قابل للاشتعال (LEL)', 'غازات سامة (H₂S وCO)', 'قياس فوق ونص وتحت', 'تسجيل القراءات في التصريح'], { time: 50000 })].concat(timed(take(GAS_B, 5), 14000)); } },
     { id: 'cg3', type: 'gas', t: 'المراقبة المستمرة', s: 'إنذارات وقت الشغل · 7 ثواني', intro: ['العمال جوه، والجهاز شغال.', 'مفاجآت هتحصل، وعندك 7 ثواني تتصرف.'], gen: function () { return timed(take(MON, 5).concat([gasRound(), gasRound()]), 9000); } },
-    { id: 'cgb', type: 'gas', boss: 1, t: '👑 الزعيم: بيارة صرف', s: 'قراءات سريعة · 7 ثواني · قلبين', intro: ['بيارة صرف صحي، والـ H₂S ممكن يظهر في أي لحظة.', 'قراءات ورا بعض ومفاجآت، والوقت قليل.'], gen: function () { var a = [gasRound('h2s'), gasRound(), gasRound(), gasRound()]; return timed(shuffle(a).concat(take(MON, 3)), 9000); } },
+    { id: 'cgb', type: 'gas', boss: 1, t: '👑 الزعيم: بيارة صرف', s: 'قراءات سريعة · 7 ثواني · قلبين', intro: ['بيارة صرف صحي، والـ H₂S ممكن يظهر في أي لحظة.', '4 قراءات لجهاز الغاز، وبعدها مفاجآت وقت الشغل.'], gen: function () { var a = [gasRound('h2s'), gasRound(), gasRound(), gasRound()]; return timed(shuffle(a).concat(take(MON, 3)), 9000); } },
     { id: 'cr1', type: 'rsc', t: 'مهام الستاند باي', s: 'Standby Man · عينك على اللي جوه', intro: ['إنت الستاند باي عند الفتحة.', 'إيه مسموح وإيه ممنوع؟'], gen: function () { return timed(take(SBY, 5).concat(take(MON, 2)), 12000); } },
     { id: 'cr2', type: 'rsc', t: 'العامل مبيردّش', s: 'الفخ الأشهر · متنزلش تنقذه', intro: ['العامل اللي جوه مبطّل يرد.', 'قرارات سريعة، والغلطة هنا ممكن تموّت اتنين.'], gen: function () { return timed(take(RESCUE, 5), 9000).concat([RESCUE_O()]); } },
     { id: 'cr3', type: 'rsc', t: 'خطة الإنقاذ', s: 'Rescue Plan · ترايبود · SCBA', intro: ['خطة الإنقاذ قبل الدخول.', 'رتّب الخطوات، وجاوب على أسئلة الإنقاذ.'], gen: function () { return [RESCUE_O()].concat(timed(take(RESCUE, 3).concat(take(SBY, 3)), 12000)); } },
-    { id: 'crb', type: 'rsc', boss: 1, t: '👑 الزعيم: إنقاذ في الخزان', s: 'إنذارات · إنقاذ · 7 ثواني · قلبين', intro: ['عاملين جوه الخزان، والجهاز بدأ يصفّر.', 'كل ثانية فارقة.'], gen: function () { return timed(take(MON, 3).concat(take(RESCUE, 4)), 9000).concat([T(RESCUE_O(), 35000)]); } }
+    { id: 'crb', type: 'rsc', boss: 1, t: '👑 الزعيم: إنقاذ في الخزان', s: 'إنذارات · إنقاذ · 7 ثواني · قلبين', intro: ['عاملين جوه الخزان، والجهاز بدأ يصفّر.'], gen: function () { return timed(take(MON, 3).concat(take(RESCUE, 4)), 9000).concat([T(RESCUE_O(), 35000)]); } }
   ]
 });
 })();
@@ -1261,17 +1261,17 @@ function ladderHunt(n, time) {
 
 addGame({
   id: 'wah', ic: '🪢', n: 'العمل على ارتفاع', e: 'Work at Height', short: 'الحزام، وحسبة مسافة الأمان، والسلالم والحواف',
-  d: 'افحص الحزام، واختار نقطة التعليق، واحسب مسافة الأمان، واطلع السلم صح.',
+  d: 'حسبة المسافة اللي لازم تفضل فاضية تحت العامل (لانيارد + 1.75 + 1.5 + 1 متر)، ومعاها فحص الحزام وقاعدة 4 لـ 1 للسلم.',
   types: [{ id: 'hrn', n: 'الحزام ونقطة التعليق', e: 'Full Body Harness' }, { id: 'clr', n: 'حسبة مسافة الأمان', e: 'Fall Clearance' }, { id: 'lad', n: 'السلالم والحواف', e: 'Ladders & Edges' }],
   levels: [
     { id: 'wh1', type: 'hrn', t: 'إنت المفتش: الحزام', s: 'Pre-use Inspection · لاقي العيوب', intro: ['حزام ولانيارد قدامك قبل الاستخدام.', 'فيه <b>5 عيوب</b>، وعندك <b>60 ثانية</b>.'], gen: function () { return [harnessHunt(5, 60000)].concat(timed(take(HRN_B, 3), 12000)); } },
     { id: 'wh2', type: 'hrn', t: 'البس الحزام صح', s: 'Donning · الحلقة الضهرية · حزام الرجل', intro: ['رتّب خطوات لبس الحزام.', 'وبعدين أسئلة عن الحزام والتربيط.'], gen: function () { return [DON_O()].concat(timed(take(HRN_B, 5), 12000)); } },
     { id: 'wh3', type: 'hrn', t: 'نقطة التعليق', s: 'Anchor Point · 22 kN · 100% Tie-off', intro: ['اختار نقطة التعليق الصح.', 'وكل جولة ليها 12 ثانية.'], gen: function () { var a = take(ANC_B.slice(1), 5); a.splice(ri(0, 2), 0, mk(ANC_B[0])); return timed(a, 12000); } },
-    { id: 'whb', type: 'hrn', boss: 1, t: '👑 الزعيم: شغل على برج', s: 'تفتيش · تربيط · 8 ثواني · قلبين', intro: ['شغل على برج عالي.', 'تفتيش سريع، وبعدين قرارات تربيط، والوقت قليل.'], gen: function () { return [harnessHunt(6, 45000), T(mk(ANC_B[0]), 9000)].concat(timed(take(ANC_B.slice(1), 2).concat(take(HRN_B, 3)), 9000)); } },
+    { id: 'whb', type: 'hrn', boss: 1, t: '👑 الزعيم: شغل على برج', s: 'تفتيش · تربيط · 8 ثواني · قلبين', intro: ['شغل على برج عالي.', 'تفتيش سريع على الحزام، وبعدين أسئلة التربيط.'], gen: function () { return [harnessHunt(6, 45000), T(mk(ANC_B[0]), 9000)].concat(timed(take(ANC_B.slice(1), 2).concat(take(HRN_B, 3)), 9000)); } },
     { id: 'wc1', type: 'clr', t: 'الحسبة الأساسية', s: 'لانيارد + ممتص + 1.5 + 1 متر', intro: ['احسب المسافة اللي لازم تبقى فاضية تحت نقطة التعليق.', 'المعادلة: طول اللانيارد + فتح ممتص الصدمة + من الحلقة للرجل + مسافة أمان.', 'كل جولة ليها 25 ثانية.'], gen: function () { return timed([clearRound(), clearRound(), clearRound(), clearRound()].concat(take(CLR_B, 2)), 25000); } },
     { id: 'wc2', type: 'clr', t: 'لانيارد ولا SRL؟', s: 'المسافة كفاية ولا العامل هيخبط؟', intro: ['قدامك المسافة الموجودة تحت نقطة التعليق.', 'قرّر: اللانيارد ينفع، ولا لازم SRL؟'], gen: function () { return timed([decideRound(), decideRound(), decideRound(), decideRound(), decideRound()].concat(take(CLR_B, 2)), 20000); } },
     { id: 'wc3', type: 'clr', t: 'السقوط المتأرجح والسقوط الحر', s: 'Swing Fall · Free Fall', intro: ['أخطاء التربيط اللي بتخلّي الحزام ميحميش.', 'حسبة وأسئلة، وكل جولة ليها 18 ثانية.'], gen: function () { return timed(take(CLR_B, 4).concat([clearRound(), decideRound()]), 18000); } },
-    { id: 'wcb', type: 'clr', boss: 1, t: '👑 الزعيم: ارتفاع واطي', s: 'حسبات سريعة · 15 ثانية · قلبين', intro: ['شغل على ارتفاع واطي، والمسافة على القد.', 'حسبات وقرارات ورا بعض، والوقت قليل.'], gen: function () { return timed([clearRound(), decideRound(), decideRound(), clearRound(), decideRound()].concat(take(CLR_B, 2)), 18000); } },
+    { id: 'wcb', type: 'clr', boss: 1, t: '👑 الزعيم: ارتفاع واطي', s: 'حسبات سريعة · 15 ثانية · قلبين', intro: ['شغل على ارتفاع واطي، والمسافة على القد.', '5 حسبات وقرارات، وسؤالين عن السقوط.'], gen: function () { return timed([clearRound(), decideRound(), decideRound(), clearRound(), decideRound()].concat(take(CLR_B, 2)), 18000); } },
     { id: 'wl1', type: 'lad', t: 'السلم الصح', s: 'قاعدة 4 لـ 1 · متر فوق السطح · 3 نقاط', intro: ['اظبط السلم صح، واطلعه صح.', 'كل جولة ليها 14 ثانية.'], gen: function () { return timed([ladderRound(), ladderRound()].concat(take(LAD_B, 5)), 14000); } },
     { id: 'wl2', type: 'lad', t: 'إنت المفتش: السلالم', s: 'درجة مكسورة · رجول · تربيط · سلك', intro: ['سلالم في الموقع. دوس على كل عيب.', 'فيه <b>5 عيوب</b>، وعندك <b>60 ثانية</b>.'], gen: function () { return [ladderHunt(5, 60000)].concat(timed(take(LAD_B, 2), 12000)); } },
     { id: 'wl3', type: 'lad', t: 'حماية الحواف والفتحات', s: 'درابزين · لوح رجل · أغطية فتحات', intro: ['حواف وفتحات وأسقف.', 'كل جولة ليها 12 ثانية.'], gen: function () { return timed(take(EDGE_B, 6), 12000); } },
@@ -1383,7 +1383,7 @@ var ACTQ = [
 
 addGame({
   id: 'hunt', ic: '🔍', n: 'صياد المخاطر', e: 'Hazard Hunt', short: 'لاقي المخاطر في الموقع والورشة والكهربا قبل ما الوقت يخلص',
-  d: 'مشاهد من الموقع والورشة وخط الإنتاج. لاقي كل خطر قبل ما الوقت يخلص، وصنّفه: تصرف غير آمن ولا وضع غير آمن؟',
+  d: '6 مشاهد من الموقع والورشة وخط الإنتاج، وكل خطر بتلاقيه بتحدد هو Unsafe Act ولا Unsafe Condition.',
   types: [{ id: 'site', n: 'موقع إنشائي', e: 'Construction Site' }, { id: 'shop', n: 'ورشة ومخزن', e: 'Workshop & Warehouse' }, { id: 'elec', n: 'كهربا ومعدات', e: 'Electrical & Machinery' }],
   levels: [].concat.apply([], ['site', 'shop', 'elec'].map(function (t, k) {
     var c = 'hs he hw'.split(' ')[0]; var p = ['hs', 'hw', 'he'][k], nm = { site: ['الموقع', 'المبنى والسقالة'], shop: ['الورشة', 'المخزن'], elec: ['غرفة الكهربا', 'خط الإنتاج'] }[t];
@@ -1391,7 +1391,7 @@ addGame({
       { id: p + '1', type: t, t: 'جولة تفتيش: ' + nm[0], s: '4 مخاطر · 50 ثانية', intro: ['مشهد من ' + nm[0] + '. دوس على كل خطر تشوفه.', 'فيه <b>4 مخاطر</b>، وعندك <b>50 ثانية</b>.', 'الضغط على حاجة سليمة بيخصم 50 نقطة.'], gen: function () { return [hh(t, 0, 4, 50000)].concat(timed(take(ACTQ, 2), 12000)); } },
       { id: p + '2', type: t, t: 'جولة تفتيش: ' + nm[1], s: '5 مخاطر · 50 ثانية', intro: ['مشهد من ' + nm[1] + '.', 'فيه <b>5 مخاطر</b>، وعندك <b>50 ثانية</b>.'], gen: function () { return [hh(t, 1, 5, 50000)].concat(timed(take(ACTQ, 2), 12000)); } },
       { id: p + '3', type: t, t: 'Unsafe Act ولا Unsafe Condition؟', s: 'لاقي الخطر وصنّفه', intro: ['لاقي الخطر، وبعدين قول: ده تصرف غلط من حد (Unsafe Act)، ولا وضع غلط في المكان (Unsafe Condition)؟', 'التصنيف الغلط بياخد قلب.'], gen: function () { var i = ri(0, 1); return [hh(t, i, 4, 70000, 1), hh(t, 1 - i, 4, 70000, 1)]; } },
-      { id: p + 'b', type: t, boss: 1, t: '👑 الزعيم: تفتيش المدير', s: 'مشهدين · 5 مخاطر · وقت أقل · قلبين', intro: ['المدير جاي يفتّش، ولازم تلاقي كل حاجة قبله.', 'مشهدين ورا بعض، و5 مخاطر في كل واحد، والوقت قليل.', 'وفي التاني لازم تصنّف كمان.'], gen: function () { var i = ri(0, 1); return [hh(t, i, 5, 50000), hh(t, 1 - i, 5, 80000, 1)]; } }
+      { id: p + 'b', type: t, boss: 1, t: '👑 الزعيم: تفتيش المدير', s: 'مشهدين · 5 مخاطر · وقت أقل · قلبين', intro: ['المدير جاي يفتّش، ولازم تلاقي كل حاجة قبله.', 'مشهدين، و5 مخاطر في كل واحد.', 'وفي التاني لازم تصنّف كمان.'], gen: function () { var i = ri(0, 1); return [hh(t, i, 5, 50000), hh(t, 1 - i, 5, 80000, 1)]; } }
     ];
   }))
 });
@@ -1478,7 +1478,7 @@ var CHOKE = [
 
 addGame({
   id: 'fa', ic: '❤️', n: 'الإسعافات الأولية', e: 'First Aid', short: 'CPR بإيدك، والنزيف والحروق، وحالات الموقع',
-  d: 'اضغط CPR بالإيقاع الصح، ووقّف النزيف، واتعامل مع الصعق والحر والشرقة. كل ثانية بتفرق.',
+  d: 'سرعة الضغطات بتتقاس وانت بتدوس (الصح من 100 لـ 120 في الدقيقة)، ومعاها النزيف والحروق والصعق وضربة الشمس.',
   types: [{ id: 'cpr', n: 'الإنعاش', e: 'CPR & AED' }, { id: 'wnd', n: 'النزيف والحروق', e: 'Bleeding & Burns' }, { id: 'emg', n: 'حالات الموقع', e: 'Site Emergencies' }],
   levels: [
     { id: 'ac1', type: 'cpr', t: 'DRSABCD', s: 'أول ما تلاقي حد واقع', intro: ['لقيت عامل واقع على الأرض.', 'رتّب خطوات DRSABCD، وبعدين أسئلة الإنعاش.'], gen: function () { return [DRS_O()].concat(timed(take(CPR_B, 5), 12000)); } },
@@ -1591,13 +1591,13 @@ var SGQ = [
 
 addGame({
   id: 'ppe', ic: '🦺', n: 'معدات الوقاية', e: 'PPE', short: 'لبّس العامل، وافحص المعدات، واعرف علامات السلامة',
-  d: 'كل شغلانة وليها معداتها. لبّس العامل صح، وافحص المعدات قبل الشغل، واقرا علامات السلامة.',
+  d: 'بتختار معدات كل شغلانة، وتفحص الخوذة والنضارة والجوانتي على العمال، وتتعلم علامات السلامة حسب ISO 7010.',
   types: [{ id: 'sel', n: 'لبّس العامل', e: 'PPE Selection' }, { id: 'chk', n: 'فحص المعدات', e: 'PPE Inspection' }, { id: 'sgn', n: 'علامات السلامة', e: 'Safety Signs' }],
   levels: [
     { id: 'ps1', type: 'sel', t: 'لبّس العامل', s: 'كل شغلانة ومعداتها · اختار أكتر من حاجة', intro: ['كارت شغلانة قدامك.', 'اختار <b>كل</b> المعدات اللي العامل محتاجها، ومتختارش حاجة زيادة، وبعدين «تأكيد».', 'كل جولة ليها 25 ثانية.'], gen: function () { return timed(take(JOBS, 5), 25000); } },
     { id: 'ps2', type: 'sel', t: 'المواصفات', s: '85 ديسيبل · S3 · واقي الوش', intro: ['المعدات ومواصفاتها.', 'كل جولة ليها 12 ثانية.'], gen: function () { return timed(take(SPEC, 5).concat(take(JOBS, 1)), 14000); } },
     { id: 'ps3', type: 'sel', t: 'سرعة التجهيز', s: 'شغلانات ورا بعض · 15 ثانية', intro: ['العمال مستنيين يبدأوا.', 'جهّز كل واحد في 15 ثانية.'], gen: function () { return timed(take(JOBS, 6), 16000); } },
-    { id: 'psb', type: 'sel', boss: 1, t: '👑 الزعيم: وردية الصبح', s: 'شغلانات ومواصفات · قلبين', intro: ['وردية الصبح، وكل العمال قدامك مرة واحدة.', 'شغلانات ومواصفات، والوقت قليل.'], gen: function () { return timed(shuffle(take(JOBS, 4).concat(take(SPEC, 3))), 18000); } },
+    { id: 'psb', type: 'sel', boss: 1, t: '👑 الزعيم: وردية الصبح', s: 'شغلانات ومواصفات · قلبين', intro: ['وردية الصبح، وكل العمال قدامك مرة واحدة.', '4 شغلانات و3 أسئلة مواصفات.'], gen: function () { return timed(shuffle(take(JOBS, 4).concat(take(SPEC, 3))), 18000); } },
     { id: 'pi1', type: 'chk', t: 'إنت المفتش: العمال', s: 'خوذة · نضارة · جوانتي · صديري · حذاء', intro: ['3 عمال قبل ما يبدأوا. دوس على كل عيب.', 'فيه <b>4 عيوب</b>، وعندك <b>50 ثانية</b>.'], gen: function () { return [ppeHunt(4, 50000)].concat(timed(take(KEEP, 3), 10000)); } },
     { id: 'pi2', type: 'chk', t: 'صالح ولا يتغيّر؟', s: 'قرار سريع على كل قطعة', intro: ['قطعة ورا قطعة: تكمّل ولا تتغيّر؟', 'كل جولة ليها 7 ثواني.'], gen: function () { return timed(take(KEEP, 8), 7000); } },
     { id: 'pi3', type: 'chk', t: 'الكمامات والفلاتر', s: 'ألوان الفلاتر · Fit Test · الدقن', intro: ['الكمامة الغلط زي مفيش كمامة.', 'كل جولة ليها 14 ثانية.'], gen: function () { return timed(take(RESP, 5).concat(take(KEEP, 1)), 14000); } },
