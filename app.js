@@ -287,7 +287,7 @@
       '<header class="row" style="gap:10px"><img src="logo-full.png" alt="Capital Center HSE" style="height:46px"><div class="grow"></div>' +
       '<a class="iconbtn" href="#/notifs" aria-label="الإشعارات">' + ic('bell', '#084523') + (n ? '<span class="dot"></span>' : '') + '</a>' + acct + '</header>' +
       '<section class="hero"><div class="en">CAPITAL CENTER OF HSE</div><div class="sub">Training &amp; Consulting Company</div>' +
-      '<p>مركز تدريب في السلامة والصحة المهنية منذ 2018 — كورسات، تقييمات، ملفات تعليمية واستشارات.</p>' +
+      '<p>مركز تدريب في السلامة والصحة المهنية من 2018: كورسات، وتقييمات، وملفات تعليمية، واستشارات.</p>' +
       '<div class="row" style="gap:8px"><button class="btn gold" data-act="wa">اسأل على واتساب</button><button class="btn ghost" data-act="platform">ابدأ التقييم</button></div></section>' +
       pushCard() + '<a class="card row" href="#/daily" style="background:#FFF7E0;border:1.5px solid #E3B341">' + ic('q', '#7A5600', 30) + '<div class="grow"><b style="font-size:15px;color:#7A5600">سؤال اليوم</b><div class="mut">جاوب واكسب نقط وادخل ترتيب الشهر</div></div></a>' +
       '<div class="grid3" style="gap:8px">' + stats.map(function (s) { return '<div class="stat"><b>' + esc(s[0]) + '</b><span>' + esc(s[1]) + '</span></div>'; }).join('') + '</div>' +
@@ -298,7 +298,7 @@
       '<a class="tile" href="#/videos">' + ic('play', '#084523', 26) + '<b>خمسينة HSE</b><span>' + (fresh ? fresh + ' فيديو جديد' : 'فيديوهات الـ5 دقايق') + '</span></a>' +
       '<a class="tile" href="#/tools">' + ic('calc', '#084523', 26) + '<b>أدوات السلامة</b><span>المخاطر، Tension، WLL والسقالات</span></a>' +
       '<a class="tile" href="#/library">' + ic('file', '#084523', 26) + '<b>المكتبة</b><span>ملفات مجانية ومدفوعة</span></a>' +
-      '<a class="tile" href="#/services">' + ic('star', '#084523', 26) + '<b>الخدمات المميزة</b><span>اختبارات، شهادات، استشارات</span></a>' +
+      '<a class="tile" href="#/services">' + ic('star', '#084523', 26) + '<b>الخدمات</b><span>اختبارات، شهادات، استشارات</span></a>' +
       '</div>' +
       '<a class="btn line" href="#/about">عن المركز والتواصل</a>';
   };
@@ -497,7 +497,7 @@
 
   S.about = function () {
     return header('عن المركز') +
-      '<p style="font-size:13px;line-height:1.8">منصة تدريب مهنية متخصصة في الصحة والسلامة والبيئة والتطوير المهني، تأسست 2018، بتربط المعرفة بالتطبيق العملي ومواقع بيئة العمل.</p>' +
+      '<p style="font-size:13px;line-height:1.8">مركز تدريب في السلامة والصحة المهنية والبيئة من 2018. بيقدّم كورسات، وتقييمات، وملفات تعليمية، واستشارات.</p>' +
       '<div class="grid2"><div class="card"><b style="color:#084523">الرؤية</b><div class="mut">المساهمة في بناء عالم عربي أكثر أماناً، تكون فيه السلامة ثقافة راسخة وطريقة عمل.</div></div>' +
       '<div class="card"><b style="color:#084523">الرسالة</b><div class="mut">تطوير كوادر سلامة كفؤة، وتقديم حلول HSE عملية، ودعم المؤسسات في بناء بيئات عمل أكثر أماناً.</div></div></div>' +
       '<div class="chips">' + ['النزاهة', 'التميز', 'الابتكار', 'التعاون'].map(function (v) { return '<span class="chip" style="background:#E7EFE9">' + v + '</span>'; }).join('') + '</div>' +
@@ -754,7 +754,7 @@
 
   S.services = function () {
     var svcs = ['exams', 'consult', 'cert', 'library'].filter(function (s) { return cat(s); });
-    return header('الخدمات المميزة') +
+    return header('الخدمات') +
       '<a class="card row" href="#/courses"><span class="grow"><b style="font-size:15px">الكورسات</b><span class="mut" style="display:block">اشتراك في الدفعات، كامل أو بالتقسيط</span></span>' + ic('book', '#084523', 24) + '</a>' +
       svcs.map(function (s) {
         var c = cat(s), items = visibleItems(s), free = items.filter(function (x) { return !num(x.price); }).length;
@@ -791,7 +791,7 @@
     return '<div style="background:#084523;margin:-16px -16px 0;padding:44px 24px 30px;display:flex;flex-direction:column;align-items:center;gap:12px;border-radius:0 0 32px 32px">' +
       '<img src="logo-full-white.png" alt="CAPITAL CENTER HSE" style="width:230px"><div style="color:#CFDCD4;font-size:14px">مركز تدريب السلامة والصحة المهنية والبيئة</div></div>' +
       '<h1 style="margin-top:12px">أهلاً بيك</h1>' +
-      '<p style="font-size:14px;line-height:1.8;color:#444">سجّل دخولك عشان تحفظ نقطك وشهاداتك، وتشترك في الخدمات المميزة.</p>' +
+      '<p style="font-size:14px;line-height:1.8;color:#444">سجّل دخولك عشان تحفظ نقطك وشهاداتك، وتشترك في الخدمات.</p>' +
       '<button class="btn" data-act="signin" style="background:#fff;border:1.5px solid #D6CEBB;color:#1B1B1B;height:54px">' +
       '<svg width="22" height="22" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>' +
       'الدخول بحساب جوجل</button>' +
@@ -844,7 +844,7 @@
         return '✓ <a href="#/' + (s === 'library' ? 'library' : 'svc/' + s) + '" style="text-decoration:underline">' + esc(c.title + ' — ' + it.t) + '</a>';
       }).join('<br>') + '</div>' : '') +
       pend.map(function (x) { return '<div class="card row"><span class="grow" style="font-weight:700">طلب بـ ' + money(x.total) + ' (' + (x.items || []).length + ' عناصر)</span>' + chip('قيد المراجعة', 'wait') + '</div>'; }).join('') +
-      (!owned.length && !pend.length ? '<a class="card mut" href="#/services">مفيش مشتريات لسه. شوف الخدمات المميزة ←</a>' : '') +
+      (!owned.length && !pend.length ? '<a class="card mut" href="#/services">مفيش مشتريات لسه. شوف الخدمات ←</a>' : '') +
       '<div class="grid2"><a class="btn line" style="height:46px;font-size:13px" href="#/notifs">الإشعارات</a><a class="btn line" style="height:46px;font-size:13px" href="#/cart">السلة</a>' +
       '<button class="btn line" style="height:46px;font-size:13px" data-act="platform">نتايجي في المنصة</button><button class="btn line" style="height:46px;font-size:13px" data-act="signout">تسجيل خروج</button></div>';
   };
