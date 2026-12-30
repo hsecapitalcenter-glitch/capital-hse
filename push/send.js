@@ -36,6 +36,44 @@ async function send(to, title, body, url) {
   return { devices: tokens.length, delivered: ok, removed };
 }
 
+// 3) قنوات يوتيوب: إشعار لما أي قناة تنزّل فيديو جديد
+const YT = [
+  { k: 'k5', n: 'خمسينة HSE', id: 'UCqEHbYN-vLgjTdNwc-fMU8g' },
+  { k: 'tk', n: 'تركاية سيفتي', id: 'UC2n8wV8u7M01MWodG4xB4Uw' },
+  { k: 'bs', n: 'HSE With Bassem', id: 'UC1JMnOD8-IRUWyEBdE2KoFA' }
+];
+const unesc = (s) => String(s || '').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+async function latestVideos(id) {
+  const r = await fetch('https://www.youtube.com/feeds/videos.xml?channel_id=' + id);
+  if (!r.ok) throw new Error('feed ' + r.status);
+  const x = await r.text();
+  return [...x.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map((m) => ({
+    id: (m[1].match(/<yt:videoId>([^<]+)/) || [])[1],
+    t: unesc((m[1].match(/<title>([^<]*)<\/title>/) || [])[1]),
+    at: Date.parse((m[1].match(/<published>([^<]+)/) || [])[1] || '') || 0
+  })).filter((v) => v.id);
+}
+async function checkYouTube() {
+  const meta = db.collection('meta').doc('push');
+  const m = await meta.get();
+  const seen = (m.exists && m.data().yt) || {};
+  const upd = {}, out = [];
+  for (const c of YT) {
+    let list;
+    try { list = await latestVideos(c.id); } catch (e) { console.error('yt feed', c.k, e.message); continue; }
+    if (!list.length) continue;
+    const known = seen[c.k] || [];
+    if (known.length) list.filter((v) => !known.includes(v.id) && Date.now() - v.at < 3 * 864e5).slice(0, 2).reverse().forEach((v) => out.push([c, v]));
+    else console.log('yt first run', c.k, list.length);
+    upd[c.k] = [...new Set(list.map((v) => v.id).concat(known))].slice(0, 40);
+  }
+  if (Object.keys(upd).length) await meta.set({ yt: upd }, { merge: true });
+  for (const [c, v] of out) {
+    const r = await send('all', c.n + ' نزّلت فيديو جديد', ('«' + v.t + '». ادخل شوفه').slice(0, 150), SITE + '#/videos');
+    console.log('yt new', c.k, v.id, r);
+  }
+}
+
 (async () => {
   // 1) الإشعارات اللي اتكتبت من لوحة التحكم + قبول/رفض الدفع
   const pending = await db.collection('outbox').where('status', '==', 'pending').limit(50).get();
@@ -62,5 +100,7 @@ async function send(to, title, body, url) {
       console.log('daily', day, r);
     }
   }
+  // 3) قنوات يوتيوب
+  try { await checkYouTube(); } catch (e) { console.error('youtube', e.message); }
   console.log('done', pending.size, 'outbox items');
 })().catch((e) => { console.error(e); process.exit(1); });
