@@ -230,11 +230,14 @@
   function catOf(t) {
     var s = t.toLowerCase();
     if (/interview|مقابل/.test(s)) return 'interview';
+    if (/permit|تصريح|تصاريح/.test(s)) return 'permit';
+    if (/weld|gas|cylinder|لحام|غاز|أسطوان|اسطوان|صمام|لهب/.test(s)) return 'gas';
     if (/lift|رفع|ونش|crane|sling/.test(s)) return 'lifting';
     if (/coshh|sds|hmis|chemical|كيم/.test(s)) return 'chem';
     if (/confined|مغلق/.test(s)) return 'confined';
     if (/drill|emergency|طوارئ|fire|حريق/.test(s)) return 'emergency';
-    if (/harness|scaffold|grinder|حزام|سقال|صاروخ/.test(s)) return 'equip';
+    if (/scaffold|سقال/.test(s)) return 'scaffold';
+    if (/harness|grinder|حزام|صاروخ/.test(s)) return 'equip';
     if (/risk|مخاطر|jsa|accident|حوادث/.test(s)) return 'risk';
     return 'basics';
   }
@@ -242,7 +245,7 @@
     var cached = store('cc_yt');
     var ysc = store('cc_ytstats'); try { ysc = ysc && JSON.parse(ysc); } catch (e) { ysc = null; }
     if (cached && ysc && Date.now() - ysc.at < 3 * 3600 * 1000) state.yt = ysc;
-    if (cached && state.yt.at) { try { var c = JSON.parse(cached); if (Date.now() - c.at < 3 * 3600 * 1000 && c.list.length) { D.videos = c.list; return; } } catch (e) {} }
+    if (cached && state.yt.at) { try { var c = JSON.parse(cached); if (Date.now() - c.at < 3 * 3600 * 1000 && c.list.length) { D.videos = c.list; loadChannels((window.FB && window.FB.apiKey) || D.ytKey); return; } } catch (e) {} }
     if (!window.fetch) return;
     var key = (window.FB && window.FB.apiKey) || D.ytKey;
     var ch = D.youtube.split('/channel/')[1];
@@ -314,7 +317,7 @@
   }
   function chHead(c) {
     var list = chList(c), id = c.k === 'k5' ? (D.youtube || '').split('/channel/')[1] : c.id, logo = state.ytlogo[id];
-    var av = logo ? '<img src="' + esc(logo) + '" alt="" style="width:40px;height:40px;border-radius:20px;flex:none;object-fit:cover">' : '<div style="width:40px;height:40px;border-radius:20px;background:#084523;color:#F2B21B;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none">' + esc(c.n.charAt(0)) + '</div>';
+    var av = logo ? '<img src="' + esc(logo) + '" alt="" style="width:40px;height:40px;border-radius:20px;flex:none;object-fit:cover;background:#fff;border:1px solid #DDE7E0">' : '<div style="width:40px;height:40px;border-radius:20px;background:#084523;color:#F2B21B;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none">' + esc(c.n.charAt(0)) + '</div>';
     return '<div class="row" style="gap:10px;align-items:center">' + av + '<div class="grow"><b style="font-size:15px">' + esc(c.n) + '</b>' + (list[0] && list[0].at ? '<div class="mut" style="font-size:12px">آخر فيديو ' + ago(list[0].at) + '</div>' : '') + '</div>' +
       '<button class="btn line" style="width:auto;height:36px;padding:0 12px;font-size:12px" data-act="ext" data-v="' + esc(chUrl(c)) + '">افتح القناة</button></div>';
   }
@@ -539,33 +542,33 @@
     var ch = YTCH.filter(function (c) { return c.k === k; })[0];
     if (!ch) {
       return '<h2 style="margin-top:4px">فيديوهات يوتيوب</h2>' + YTCH.map(function (c, i) {
-        var list = chList(c).slice(0, 4);
+        var list = chList(c).slice(0, 2);
         return '<section class="card" style="display:flex;flex-direction:column;gap:12px">' + chHead(c) +
           (list.length ? '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">' + list.map(vidCard).join('') + '</div>' : '<p class="mut" style="margin:0;font-size:13px">الفيديوهات بتتحمّل…</p>') +
           '<a href="#/videos/' + c.k + '" style="font-size:13px;font-weight:700;color:#0E6B3A;text-decoration:none">كل فيديوهات القناة ←</a></section>';
       }).join('');
     }
-    if (ch.k !== 'k5') {
-      var all = chList(ch);
-      return header(ch.n) + '<section class="card">' + chHead(ch) + '</section>' +
-        (all.length ? '' : '<p class="mut" style="text-align:center">الفيديوهات بتتحمّل…</p>') +
-        all.map(function (v) { var isNew = v.at && Date.now() - Date.parse(v.at) < 7 * 864e5; return '<button class="vid" style="border:0;text-align:right;width:100%" data-act="yt" data-v="' + esc(v.id) + '"><div class="thumb" style="background-image:url(https://i.ytimg.com/vi/' + esc(v.id) + '/mqdefault.jpg)"></div><div class="t grow">' + (isNew ? '<span class="badge" style="margin-left:6px">جديد</span>' : '') + esc(v.t) + '</div></button>'; }).join('') +
-        '<button class="btn line" data-act="ext" data-v="' + esc(chUrl(ch)) + '">افتح القناة على يوتيوب</button>';
-    }
-    var list = D.videos.filter(function (v) { return state.vcat === 'all' || v.cat === state.vcat; });
-    return header('خمسينة HSE') + k5Html(list);
+    var all = chList(ch).map(function (v) { return v.cat ? v : { id: v.id, t: v.t, at: v.at, d: v.d, cat: catOf(v.t || '') }; });
+    var vc = (state.vcatk === ch.k && state.vcat) || 'all';
+    var list = all.filter(function (v) { return vc === 'all' || v.cat === vc; });
+    return header(ch.n) + chPage(ch, all, list, vc);
   };
-  function k5Html(list) {
-    return '<section class="hero" style="flex-direction:row;align-items:center;gap:12px;padding:14px 16px"><div style="width:52px;height:52px;border-radius:26px;background:#F2B21B;color:#084523;font-weight:800;font-size:20px;display:flex;align-items:center;justify-content:center;flex:none">5</div>' +
-      '<div class="grow"><div style="font-size:18px;font-weight:800">خمسينة - HSE</div><div class="ltr" style="font-size:12px;color:#DDE7E0">Take 5 Minutes to know about HSE</div><div style="font-size:11px;color:#F2B21B;font-weight:700">بيتحدث أوتوماتيك من القناة</div></div></section>' +
-      '<div class="chips">' + D.videoCats.map(function (c) { return '<button class="chip' + (state.vcat === c.id ? ' on' : '') + '" data-act="vcat" data-v="' + c.id + '">' + esc(c.l) + '</button>'; }).join('') + '</div>' +
-      (list.length ? '' : '<p class="mut" style="text-align:center">مفيش فيديوهات في القسم ده لسه.</p>') +
+  var VCATS_X = [{ id: 'gas', l: 'الغازات واللحام' }, { id: 'permit', l: 'تصاريح العمل' }, { id: 'scaffold', l: 'السقالات' }];
+  function chPage(ch, all, list, vc) {
+    var cats = D.videoCats.concat(VCATS_X).filter(function (c) { return c.id === 'all' || all.some(function (v) { return v.cat === c.id; }); });
+    var logo = state.ytlogo[ch.k === 'k5' ? (D.youtube || '').split('/channel/')[1] : ch.id];
+    var av = logo ? '<img src="' + esc(logo) + '" alt="" style="width:52px;height:52px;border-radius:26px;flex:none;object-fit:cover;background:#fff;border:2px solid #fff">' : '<div style="width:52px;height:52px;border-radius:26px;background:#F2B21B;color:#084523;font-weight:800;font-size:20px;display:flex;align-items:center;justify-content:center;flex:none">' + esc(ch.k === 'k5' ? '5' : ch.n.charAt(0)) + '</div>';
+    var sub = ch.k === 'k5' ? '<div class="ltr" style="font-size:12px;color:#DDE7E0">Take 5 Minutes to know about HSE</div>' : '<div style="font-size:12px;color:#DDE7E0">' + all.length + ' فيديو</div>';
+    return '<section class="hero" style="flex-direction:row;align-items:center;gap:12px;padding:14px 16px">' + av +
+      '<div class="grow"><div style="font-size:18px;font-weight:800">' + esc(ch.k === 'k5' ? 'خمسينة - HSE' : ch.n) + '</div>' + sub + '<div style="font-size:11px;color:#F2B21B;font-weight:700">بيتحدث أوتوماتيك من القناة</div></div></section>' +
+      (cats.length > 2 ? '<div class="chips">' + cats.map(function (c) { return '<button class="chip' + (vc === c.id ? ' on' : '') + '" data-act="vcat" data-v="' + c.id + '" data-k="' + ch.k + '">' + esc(c.l) + '</button>'; }).join('') + '</div>' : '') +
+      (all.length ? (list.length ? '' : '<p class="mut" style="text-align:center">مفيش فيديوهات في القسم ده لسه.</p>') : '<p class="mut" style="text-align:center">الفيديوهات بتتحمّل…</p>') +
       list.map(function (v) {
         var isNew = v.at && Date.now() - Date.parse(v.at) < 7 * 864e5;
         return '<button class="vid" style="border:0;text-align:right;width:100%" data-act="yt" data-v="' + esc(v.id) + '"><div class="thumb" style="background-image:url(https://i.ytimg.com/vi/' + esc(v.id) + '/mqdefault.jpg)">' + (v.d ? '<i>' + esc(v.d) + '</i>' : '') + '</div><div class="t grow">' + (isNew ? '<span class="badge" style="margin-left:6px">جديد</span>' : '') + esc(v.t) + '</div></button>';
       }).join('') +
-      '<button class="btn line" data-act="ext" data-v="' + esc(D.youtube) + '">افتح القناة على يوتيوب</button>';
-  };
+      '<button class="btn line" data-act="ext" data-v="' + esc(chUrl(ch)) + '">افتح القناة على يوتيوب</button>';
+  }
 
   S.about = function () {
     return header('عن المركز') +
@@ -1228,7 +1231,7 @@
     else if (act === 'ext') openExt(v);
     else if (act === 'file') openFile(v);
     else if (act === 'yt') openExt('https://www.youtube.com/watch?v=' + v);
-    else if (act === 'vcat') { state.vcat = v; rerender(); }
+    else if (act === 'vcat') { state.vcat = v; state.vcatk = el.getAttribute('data-k'); rerender(); }
     else if (act === 'lib') { state.libTab = v; rerender(); }
     else if (act === 'set') { state[el.getAttribute('data-k')] = Number(v); rerender(); }
     else if (act === 'sets') { var sk = el.getAttribute('data-k'); state[sk] = v; if (sk === 'din') state.dmm = ''; rerender(); }
