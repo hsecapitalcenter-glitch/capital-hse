@@ -264,6 +264,59 @@
         }).filter(Boolean);
         if (list.length) { D.videos = list; store('cc_yt', JSON.stringify({ at: Date.now(), list: list })); if (cur() === 'videos' || cur() === 'home') rerender(); }
       }).catch(function (e) { console.warn('youtube', e); });
+    loadChannels(key);
+  }
+  // القنوات التانية في شاشة الفيديوهات (خمسينة هي D.videos)
+  var YTCH = [
+    { k: 'k5', n: 'خمسينة HSE' },
+    { k: 'tk', n: 'تركاية سيفتي', id: 'UC2n8wV8u7M01MWodG4xB4Uw' },
+    { k: 'bs', n: 'HSE With Bassem', id: 'UC1JMnOD8-IRUWyEBdE2KoFA' }
+  ];
+  state.ytc = {}; state.ytlogo = {};
+  function chUrl(c) { return c.k === 'k5' ? D.youtube : 'https://www.youtube.com/channel/' + c.id; }
+  function chList(c) { return c.k === 'k5' ? (D.videos || []) : (state.ytc[c.k] || []); }
+  function loadChannels(key) {
+    var k5 = (D.youtube || '').split('/channel/')[1];
+    var ids = YTCH.map(function (c) { return c.k === 'k5' ? k5 : c.id; }).filter(Boolean);
+    try { var lg = JSON.parse(store('cc_ytlogo') || 'null'); if (lg && Date.now() - lg.at < 24 * 3600 * 1000) state.ytlogo = lg.m; else lg = null; } catch (e) { lg = null; }
+    if (!lg && key && window.fetch) fetch('https://www.googleapis.com/youtube/v3/channels?part=snippet&id=' + ids.join(',') + '&key=' + key)
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+      .then(function (j) { var m = {}; (j.items || []).forEach(function (it) { var t = it.snippet && it.snippet.thumbnails; m[it.id] = t && (t.default || t.medium || {}).url || ''; }); state.ytlogo = m; store('cc_ytlogo', JSON.stringify({ at: Date.now(), m: m })); if (cur() === 'videos') rerender(); })
+      .catch(function () {});
+    YTCH.forEach(function (c) {
+      if (!c.id) return;
+      try { var cc = JSON.parse(store('cc_yt_' + c.k) || 'null'); if (cc && cc.list) state.ytc[c.k] = cc.list; if (cc && Date.now() - cc.at < 3 * 3600 * 1000 && cc.list.length) return; } catch (e) {}
+      if (!key || !window.fetch) return;
+      fetch('https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=50&playlistId=UU' + c.id.slice(2) + '&key=' + key)
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+        .then(function (j) {
+          var list = (j.items || []).map(function (it) {
+            var sn = it.snippet || {}, id = sn.resourceId && sn.resourceId.videoId;
+            if (!id || /private video|deleted video/i.test(sn.title || '')) return null;
+            return { id: id, t: sn.title, at: sn.publishedAt };
+          }).filter(Boolean);
+          if (list.length) { state.ytc[c.k] = list; store('cc_yt_' + c.k, JSON.stringify({ at: Date.now(), list: list })); if (cur() === 'videos') rerender(); }
+        }).catch(function (e) { console.warn('youtube', c.k, e); });
+    });
+  }
+  function ago(at) {
+    var d = Math.floor((Date.now() - Date.parse(at)) / 864e5);
+    if (isNaN(d)) return '';
+    if (d <= 0) return 'النهارده'; if (d === 1) return 'امبارح'; if (d === 2) return 'من يومين'; if (d < 7) return 'من ' + d + ' أيام';
+    if (d < 14) return 'من أسبوع'; if (d < 30) return 'من ' + Math.floor(d / 7) + ' أسابيع'; if (d < 60) return 'من شهر'; if (d < 365) return 'من ' + Math.floor(d / 30) + ' شهور';
+    return 'من أكتر من سنة';
+  }
+  function vidCard(v) {
+    var isNew = v.at && Date.now() - Date.parse(v.at) < 7 * 864e5;
+    return '<button data-act="yt" data-v="' + esc(v.id) + '" style="border:0;background:none;padding:0;text-align:right;display:flex;flex-direction:column;gap:5px;min-width:0;cursor:pointer;font:inherit;color:inherit">' +
+      '<div style="width:100%;aspect-ratio:16/9;border-radius:10px;background:#DDE7E0 url(https://i.ytimg.com/vi/' + esc(v.id) + '/mqdefault.jpg) center/cover no-repeat;position:relative">' + (isNew ? '<span class="badge" style="position:absolute;top:5px;right:5px">جديد</span>' : '') + '</div>' +
+      '<span style="font-size:12px;font-weight:700;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">' + esc(v.t) + '</span></button>';
+  }
+  function chHead(c) {
+    var list = chList(c), id = c.k === 'k5' ? (D.youtube || '').split('/channel/')[1] : c.id, logo = state.ytlogo[id];
+    var av = logo ? '<img src="' + esc(logo) + '" alt="" style="width:40px;height:40px;border-radius:20px;flex:none;object-fit:cover">' : '<div style="width:40px;height:40px;border-radius:20px;background:#084523;color:#F2B21B;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none">' + esc(c.n.charAt(0)) + '</div>';
+    return '<div class="row" style="gap:10px;align-items:center">' + av + '<div class="grow"><b style="font-size:15px">' + esc(c.n) + '</b>' + (list[0] && list[0].at ? '<div class="mut" style="font-size:12px">آخر فيديو ' + ago(list[0].at) + '</div>' : '') + '</div>' +
+      '<button class="btn line" style="width:auto;height:36px;padding:0 12px;font-size:12px" data-act="ext" data-v="' + esc(chUrl(c)) + '">افتح القناة</button></div>';
   }
 
   // ---------- screens ----------
@@ -295,7 +348,7 @@
       '<a class="tile" href="games.html" style="flex-direction:row;align-items:center;gap:12px;margin-bottom:10px">' + ic('game', '#084523', 26) + '<span class="grow"><b style="display:block">ألعاب السيفتي 🎮</b><span>8 ألعاب: سقالات، رفع، حريق، أماكن محصورة، ارتفاعات، إسعافات، وأكتر</span></span></a><div class="grid2">' +
       '<a class="tile" href="#/courses">' + ic('book', '#084523', 26) + '<b>الكورسات</b><span>اشترك في الدفعة الجاية</span></a>' +
       '<button class="tile" style="border:0;text-align:right" data-act="platform">' + ic('check', '#084523', 26) + '<b>منصة التقييم</b><span>اختبر مستواك واعرف درجتك</span></button>' +
-      '<a class="tile" href="#/videos">' + ic('play', '#084523', 26) + '<b>خمسينة HSE</b><span>' + (fresh ? fresh + ' فيديو جديد' : 'فيديوهات الـ5 دقايق') + '</span></a>' +
+      '<a class="tile" href="#/videos">' + ic('play', '#084523', 26) + '<b>فيديوهات يوتيوب</b></a>' +
       '<a class="tile" href="#/tools">' + ic('calc', '#084523', 26) + '<b>أدوات السلامة</b><span>المخاطر، Tension، WLL والسقالات</span></a>' +
       '<a class="tile" href="#/library">' + ic('file', '#084523', 26) + '<b>المكتبة</b><span>ملفات مجانية ومدفوعة</span></a>' +
       '<a class="tile" href="#/services">' + ic('star', '#084523', 26) + '<b>الخدمات</b><span>اختبارات، شهادات، استشارات</span></a>' +
@@ -482,8 +535,27 @@
       instBox + '<h2>المحاضرات والملفات</h2>' + filesHtml + '<h2>التسجيلات</h2>' + recHtml;
   };
 
-  S.videos = function () {
+  S.videos = function (k) {
+    var ch = YTCH.filter(function (c) { return c.k === k; })[0];
+    if (!ch) {
+      return '<h2 style="margin-top:4px">فيديوهات يوتيوب</h2>' + YTCH.map(function (c, i) {
+        var list = chList(c).slice(0, 4);
+        return '<section class="card" style="display:flex;flex-direction:column;gap:12px">' + chHead(c) +
+          (list.length ? '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">' + list.map(vidCard).join('') + '</div>' : '<p class="mut" style="margin:0;font-size:13px">الفيديوهات بتتحمّل…</p>') +
+          '<a href="#/videos/' + c.k + '" style="font-size:13px;font-weight:700;color:#0E6B3A;text-decoration:none">كل فيديوهات القناة ←</a></section>';
+      }).join('');
+    }
+    if (ch.k !== 'k5') {
+      var all = chList(ch);
+      return header(ch.n) + '<section class="card">' + chHead(ch) + '</section>' +
+        (all.length ? '' : '<p class="mut" style="text-align:center">الفيديوهات بتتحمّل…</p>') +
+        all.map(function (v) { var isNew = v.at && Date.now() - Date.parse(v.at) < 7 * 864e5; return '<button class="vid" style="border:0;text-align:right;width:100%" data-act="yt" data-v="' + esc(v.id) + '"><div class="thumb" style="background-image:url(https://i.ytimg.com/vi/' + esc(v.id) + '/mqdefault.jpg)"></div><div class="t grow">' + (isNew ? '<span class="badge" style="margin-left:6px">جديد</span>' : '') + esc(v.t) + '</div></button>'; }).join('') +
+        '<button class="btn line" data-act="ext" data-v="' + esc(chUrl(ch)) + '">افتح القناة على يوتيوب</button>';
+    }
     var list = D.videos.filter(function (v) { return state.vcat === 'all' || v.cat === state.vcat; });
+    return header('خمسينة HSE') + k5Html(list);
+  };
+  function k5Html(list) {
     return '<section class="hero" style="flex-direction:row;align-items:center;gap:12px;padding:14px 16px"><div style="width:52px;height:52px;border-radius:26px;background:#F2B21B;color:#084523;font-weight:800;font-size:20px;display:flex;align-items:center;justify-content:center;flex:none">5</div>' +
       '<div class="grow"><div style="font-size:18px;font-weight:800">خمسينة - HSE</div><div class="ltr" style="font-size:12px;color:#DDE7E0">Take 5 Minutes to know about HSE</div><div style="font-size:11px;color:#F2B21B;font-weight:700">بيتحدث أوتوماتيك من القناة</div></div></section>' +
       '<div class="chips">' + D.videoCats.map(function (c) { return '<button class="chip' + (state.vcat === c.id ? ' on' : '') + '" data-act="vcat" data-v="' + c.id + '">' + esc(c.l) + '</button>'; }).join('') + '</div>' +
